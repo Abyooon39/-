@@ -41,6 +41,9 @@
     <button id="clearShopChecksBtn" onclick="clearShoppingChecks()" class="hidden text-xs text-gray-500 border border-gray-200 px-2.5 py-1 rounded-lg active:bg-gray-100">
       チェック解除
     </button>
+    <button id="clearChatBtn" onclick="clearChatHistory()" class="hidden text-xs text-gray-500 border border-gray-200 px-2.5 py-1 rounded-lg active:bg-gray-100">
+      履歴クリア
+    </button>
   </header>
 
   <!-- メインコンテンツ -->
@@ -148,7 +151,6 @@
             <input id="recipeNameInput" type="text" placeholder="例：鶏むね肉ときのこのレンジ蒸し" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400" />
           </div>
 
-          <!-- タグ入力（最大3つ） -->
           <div class="space-y-1.5">
             <div class="flex items-center justify-between">
               <label class="block text-xs font-bold text-gray-600">タグ（最大3つ）</label>
@@ -194,12 +196,44 @@
       </div>
     </section>
 
-    <!-- ④ 設定ビュー -->
+    <!-- ④ AI相談ビュー -->
+    <section id="view-chat" class="hidden flex flex-col gap-3">
+      <div class="bg-white rounded-2xl p-3 shadow-sm border border-orange-100 space-y-2">
+        <div class="text-xs font-bold text-orange-700">💬 Geminiに献立・料理の相談</div>
+        <p class="text-[11px] text-gray-500 leading-snug">
+          登録済みの「1週間の献立」と「レシピ一覧」を踏まえて回答します。
+        </p>
+        <div class="flex flex-wrap gap-1.5">
+          <button type="button" onclick="sendQuickChat('今週の献立の栄養バランスや彩りを見て、アドバイスをください。')" class="text-[10px] bg-orange-50 text-orange-700 border border-orange-200 px-2.5 py-1 rounded-full active:bg-orange-100">
+            今週のバランス診断
+          </button>
+          <button type="button" onclick="sendQuickChat('登録済みレシピの中から、今日の夜に合う時短メニューの組み合わせを提案してください。')" class="text-[10px] bg-orange-50 text-orange-700 border border-orange-200 px-2.5 py-1 rounded-full active:bg-orange-100">
+            今夜の提案
+          </button>
+          <button type="button" onclick="sendQuickChat('今週の献立で使いきれず余りそうな食材と、その活用アイデアを教えてください。')" class="text-[10px] bg-orange-50 text-orange-700 border border-orange-200 px-2.5 py-1 rounded-full active:bg-orange-100">
+            余り食材の活用
+          </button>
+        </div>
+      </div>
+
+      <!-- チャットログ -->
+      <div id="chatMessagesContainer" class="space-y-2.5 min-h-[240px]"></div>
+
+      <!-- 入力欄 -->
+      <div class="bg-white rounded-2xl p-2.5 shadow-sm border border-orange-200 flex items-end gap-2">
+        <textarea id="chatInput" rows="2" placeholder="例：鶏むね肉ときのこで簡単な副菜を教えて…" class="flex-1 text-sm px-2 py-1 focus:outline-none resize-none"></textarea>
+        <button type="button" id="chatSendBtn" onclick="sendChatMessage()" class="bg-orange-500 text-white text-xs font-bold px-3.5 py-2.5 rounded-xl active:bg-orange-600 shrink-0">
+          送信
+        </button>
+      </div>
+    </section>
+
+    <!-- ⑤ 設定ビュー -->
     <section id="view-settings" class="hidden space-y-4">
       <div class="bg-white rounded-2xl p-4 shadow-sm border border-orange-100 space-y-3">
         <h2 class="font-bold text-gray-800 text-sm">🤖 Gemini API 設定</h2>
         <p class="text-xs text-gray-500 leading-relaxed">
-          レシピ取り込み・買い物リストのAI合算整理に使う設定です。キーはこのiPhoneのブラウザ内（LocalStorage）にのみ保存されます。
+          レシピ取り込み・買い物リストのAI合算整理・AI相談に使う設定です。キーはこのiPhoneのブラウザ内（LocalStorage）にのみ保存されます。
         </p>
         <div>
           <label class="block text-xs font-bold text-gray-600 mb-1">Gemini APIキー</label>
@@ -315,19 +349,23 @@
   <!-- 下部タブナビゲーション -->
   <nav class="bottom-nav fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur border-t border-orange-100 flex justify-around items-center">
     <button id="tab-menu" type="button" onclick="switchTab('menu')" class="flex-1 py-2.5 flex flex-col items-center text-orange-500">
-      <span class="text-xl leading-none">📅</span>
+      <span class="text-lg leading-none">📅</span>
       <span class="text-[10px] font-bold mt-1">献立</span>
     </button>
     <button id="tab-shopping" type="button" onclick="switchTab('shopping')" class="flex-1 py-2.5 flex flex-col items-center text-gray-400">
-      <span class="text-xl leading-none">🛒</span>
+      <span class="text-lg leading-none">🛒</span>
       <span class="text-[10px] font-bold mt-1">買い物</span>
     </button>
     <button id="tab-recipes" type="button" onclick="switchTab('recipes')" class="flex-1 py-2.5 flex flex-col items-center text-gray-400">
-      <span class="text-xl leading-none">📖</span>
-      <span class="text-[10px] font-bold mt-1">レシピ帳</span>
+      <span class="text-lg leading-none">📖</span>
+      <span class="text-[10px] font-bold mt-1">レシピ</span>
+    </button>
+    <button id="tab-chat" type="button" onclick="switchTab('chat')" class="flex-1 py-2.5 flex flex-col items-center text-gray-400">
+      <span class="text-lg leading-none">💬</span>
+      <span class="text-[10px] font-bold mt-1">AI相談</span>
     </button>
     <button id="tab-settings" type="button" onclick="switchTab('settings')" class="flex-1 py-2.5 flex flex-col items-center text-gray-400">
-      <span class="text-xl leading-none">⚙️</span>
+      <span class="text-lg leading-none">⚙️</span>
       <span class="text-[10px] font-bold mt-1">設定</span>
     </button>
   </nav>
@@ -383,7 +421,8 @@
       menu: {},
       recipes: [],
       settings: { apiKey: "", model: "gemini-3.5-flash-lite" },
-      shopping: { checks: {}, extras: [], aiList: null, aiDirty: false }
+      shopping: { checks: {}, extras: [], aiList: null, aiDirty: false },
+      chat: []
     };
     let activeSlot = null;
     let editingRecipeId = null;
@@ -405,7 +444,8 @@
               extras: Array.isArray(parsed.shopping?.extras) ? parsed.shopping.extras : [],
               aiList: Array.isArray(parsed.shopping?.aiList) ? parsed.shopping.aiList : null,
               aiDirty: !!parsed.shopping?.aiDirty
-            }
+            },
+            chat: Array.isArray(parsed.chat) ? parsed.chat : []
           };
         }
       } catch (e) {
@@ -418,7 +458,7 @@
     }
 
     function switchTab(tab) {
-      ["menu", "shopping", "recipes", "settings"].forEach(name => {
+      ["menu", "shopping", "recipes", "chat", "settings"].forEach(name => {
         const view = document.getElementById(`view-${name}`);
         const btn = document.getElementById(`tab-${name}`);
         if (name === tab) {
@@ -433,10 +473,137 @@
       });
       document.getElementById("clearWeekBtn")?.classList.toggle("hidden", tab !== "menu");
       document.getElementById("clearShopChecksBtn")?.classList.toggle("hidden", tab !== "shopping");
+      document.getElementById("clearChatBtn")?.classList.toggle("hidden", tab !== "chat");
       if (tab === "menu") renderMenuView();
       if (tab === "shopping") renderShoppingView();
       if (tab === "recipes") renderRecipesView();
+      if (tab === "chat") renderChatView();
       if (tab === "settings") loadSettingsForm();
+    }
+
+    // ===== AI相談チャット =====
+    function buildAppContextForAI() {
+      const menuLines = [];
+      DAYS.forEach(day => {
+        const dayParts = [];
+        MEALS.forEach(meal => {
+          const items = state.menu[`${day}_${meal.key}`] || [];
+          if (items.length === 0) return;
+          const names = items.map(it => {
+            if (it.type === "recipe") {
+              const r = state.recipes.find(x => x.id === it.recipeId);
+              return r ? r.name : "削除済みレシピ";
+            }
+            return it.text;
+          });
+          dayParts.push(`${meal.label}:${names.join("、")}`);
+        });
+        if (dayParts.length > 0) menuLines.push(`${day}曜 [${dayParts.join(" / ")}]`);
+      });
+
+      const recipeLines = state.recipes.slice(0, 40).map(r => {
+        const tagStr = (Array.isArray(r.tags) && r.tags.length > 0) ? `(${r.tags.join(",")})` : "";
+        return `・${r.name}${tagStr}`;
+      });
+
+      return `【現在の1週間の献立】\n${menuLines.length ? menuLines.join("\n") : "未登録"}\n\n【登録済みレシピ一覧】\n${recipeLines.length ? recipeLines.join("\n") : "未登録"}`;
+    }
+
+    function renderChatView() {
+      const container = document.getElementById("chatMessagesContainer");
+      if (!container) return;
+      container.innerHTML = "";
+      if (state.chat.length === 0) {
+        container.innerHTML = `<div class="bg-white rounded-2xl border border-dashed border-gray-200 p-6 text-center text-xs text-gray-400">献立の相談やレシピのアイデアなど、<br>なんでも気軽に質問してみてください。</div>`;
+        return;
+      }
+      state.chat.forEach(msg => {
+        const isUser = msg.role === "user";
+        const wrap = document.createElement("div");
+        wrap.className = `flex ${isUser ? "justify-end" : "justify-start"}`;
+        const bubble = document.createElement("div");
+        bubble.className = isUser
+          ? "max-w-[85%] bg-orange-500 text-white text-sm rounded-2xl rounded-br-sm px-3.5 py-2.5 whitespace-pre-wrap shadow-sm"
+          : "max-w-[90%] bg-white border border-orange-100 text-gray-800 text-sm rounded-2xl rounded-bl-sm px-3.5 py-2.5 whitespace-pre-wrap shadow-sm";
+        bubble.textContent = msg.text;
+        wrap.appendChild(bubble);
+        container.appendChild(wrap);
+      });
+    }
+
+    function sendQuickChat(text) {
+      const input = document.getElementById("chatInput");
+      if (input) input.value = text;
+      sendChatMessage();
+    }
+
+    async function sendChatMessage() {
+      const input = document.getElementById("chatInput");
+      const btn = document.getElementById("chatSendBtn");
+      const text = (input?.value || "").trim();
+      if (!text) return;
+
+      const apiKey = state.settings?.apiKey?.trim();
+      if (!apiKey) {
+        alert("先に「設定」タブでGemini APIキーを保存してください。");
+        return;
+      }
+
+      state.chat.push({ role: "user", text });
+      input.value = "";
+      renderChatView();
+      saveState();
+
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = "…";
+      }
+
+      try {
+        const model = state.settings?.model || "gemini-3.5-flash-lite";
+        const contextText = buildAppContextForAI();
+        const historyParts = state.chat.slice(-10).map(m => ({
+          role: m.role === "user" ? "user" : "model",
+          parts: [{ text: m.text }]
+        }));
+
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            system_instruction: {
+              parts: [{
+                text: `あなたは家庭の献立・料理・買い物をサポートする親切なAIアシスタントです。日本語で分かりやすく、簡潔に答えてください。\n\n以下はユーザーの現在のアプリ内データです。質問に合わせて参考にしてください：\n${contextText}`
+              }]
+            },
+            contents: historyParts
+          })
+        });
+        const data = await res.json();
+        const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || "うまく回答を取得できませんでした。APIキーやモデル名を確認してください。";
+        state.chat.push({ role: "model", text: reply.trim() });
+        saveState();
+        renderChatView();
+        window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+      } catch (err) {
+        console.error(err);
+        state.chat.push({ role: "model", text: "通信エラーが発生しました。APIキーやモデル設定を確認してください。" });
+        saveState();
+        renderChatView();
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = "送信";
+        }
+      }
+    }
+
+    function clearChatHistory() {
+      if (!confirm("AI相談の履歴をすべて削除しますか？")) return;
+      state.chat = [];
+      saveState();
+      renderChatView();
     }
 
     // ===== 買い物リスト =====
@@ -496,7 +663,6 @@
           const cat = CATEGORY_META.some(c => c.key === it.category) ? it.category : "その他食材";
           grouped[cat].push({
             key: `ai_${it.label}_${cat}`,
-            baseKey: `base_${normalizeBaseName(it.label)}_${cat}`,
             label: it.label,
             count: 1,
             isExtra: false
@@ -511,14 +677,7 @@
             counts.get(k).count += 1;
           } else {
             const cat = guessCategory(line);
-            counts.set(k, {
-              key: k,
-              baseKey: `base_${normalizeBaseName(line)}_${cat}`,
-              label: line,
-              count: 1,
-              category: cat,
-              isExtra: false
-            });
+            counts.set(k, { key: k, label: line, count: 1, category: cat, isExtra: false });
           }
         });
         counts.forEach(item => {
@@ -526,12 +685,10 @@
         });
       }
 
-      // 手入力の買い足しを追加
       (state.shopping.extras || []).forEach(ex => {
         const cat = CATEGORY_META.some(c => c.key === ex.category) ? ex.category : "その他食材";
         grouped[cat].push({
           key: `extra_${ex.id}`,
-          baseKey: null,
           id: ex.id,
           label: ex.text,
           count: 1,
@@ -540,7 +697,6 @@
         });
       });
 
-      // 各カテゴリ内を「未チェック上・チェック済み下」、それぞれの中で五十音順
       CATEGORY_META.forEach(c => {
         grouped[c.key].sort((a, b) => {
           const ca = isShoppingItemChecked(a) ? 1 : 0;
@@ -651,7 +807,6 @@
         return;
       }
 
-      // 現在のチェック済み状態をベース名で記憶して引き継ぐ
       const prevCheckedBases = new Set();
       if (state.shopping.aiList) {
         state.shopping.aiList.forEach(it => {
@@ -708,7 +863,6 @@ ${rawList.join("\n")}`;
             label: x.label.trim()
           }));
 
-        // ベース名が一致していたもののチェック状態を復元
         newAiList.forEach(it => {
           const baseKey = `${normalizeBaseName(it.label)}_${it.category}`;
           const fullKey = `ai_${it.label}_${it.category}`;
@@ -1429,7 +1583,8 @@ ${rawList.join("\n")}`;
         exportedAt: new Date().toISOString(),
         menu: state.menu,
         recipes: state.recipes,
-        shopping: state.shopping
+        shopping: state.shopping,
+        chat: state.chat
       };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
@@ -1457,10 +1612,12 @@ ${rawList.join("\n")}`;
               aiDirty: !!parsed.shopping.aiDirty
             };
           }
+          if (Array.isArray(parsed.chat)) state.chat = parsed.chat;
           saveState();
           renderMenuView();
           renderShoppingView();
           renderRecipesView();
+          renderChatView();
           alert("バックアップから復元しました！");
         } catch (err) {
           alert("ファイルの読み込みに失敗しました。");
