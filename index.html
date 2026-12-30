@@ -268,14 +268,13 @@
 
   </main>
 
-  <!-- AI献立アシスタントモーダル（自動作成 / バランス改善 / 逆引き） -->
+  <!-- AI献立アシスタントモーダル（朝昼夜選択 / バランス改善 / 逆引き） -->
   <div id="aiAssistantModal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center">
     <div class="bg-white w-full max-w-md rounded-t-2xl sm:rounded-2xl max-h-[90vh] flex flex-col overflow-hidden shadow-xl">
       <div class="px-4 py-3 border-b border-orange-100 bg-orange-50 flex items-center justify-between shrink-0">
         <h3 class="font-bold text-orange-800 text-base">✨ AI献立アシスタント</h3>
         <button type="button" onclick="closeAiAssistantModal()" class="text-orange-700 text-xl font-bold px-2">×</button>
       </div>
-      <!-- モード切替タブ -->
       <div class="grid grid-cols-3 border-b border-gray-100 bg-white text-xs font-bold shrink-0">
         <button type="button" id="aiTab-auto" onclick="switchAiAssistantTab('auto')" class="py-2.5 text-orange-600 border-b-2 border-orange-500">自動作成</button>
         <button type="button" id="aiTab-balance" onclick="switchAiAssistantTab('balance')" class="py-2.5 text-gray-400 border-b-2 border-transparent">バランス改善</button>
@@ -294,11 +293,28 @@
             </div>
           </div>
           <div>
+            <div class="text-xs font-bold text-gray-700 mb-1.5">対象の時間帯（複数選択OK）</div>
+            <div class="grid grid-cols-3 gap-1.5 text-xs font-bold">
+              <label class="flex items-center justify-center gap-1.5 py-2 rounded-lg border border-gray-200 bg-white cursor-pointer">
+                <input type="checkbox" name="aiAutoMeal" value="breakfast" class="accent-orange-500 w-4 h-4" />
+                <span>朝</span>
+              </label>
+              <label class="flex items-center justify-center gap-1.5 py-2 rounded-lg border border-gray-200 bg-white cursor-pointer">
+                <input type="checkbox" name="aiAutoMeal" value="lunch" class="accent-orange-500 w-4 h-4" />
+                <span>昼</span>
+              </label>
+              <label class="flex items-center justify-center gap-1.5 py-2 rounded-lg border border-gray-200 bg-white cursor-pointer">
+                <input type="checkbox" name="aiAutoMeal" value="dinner" checked class="accent-orange-500 w-4 h-4" />
+                <span>夜</span>
+              </label>
+            </div>
+          </div>
+          <div>
             <label class="block text-xs font-bold text-gray-700 mb-1">希望の条件（任意）</label>
             <textarea id="aiMenuCondition" rows="2" placeholder="例：平日の夜は時短・レンジ中心、高たんぱく・低脂質、野菜多め…" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-orange-400"></textarea>
           </div>
           <button type="button" id="runAiAutoBtn" onclick="runAiAutoMenu()" class="w-full bg-orange-500 text-white text-xs font-bold py-2.5 rounded-xl active:bg-orange-600">
-            ✨ 1週間の夜ご飯を提案してもらう
+            ✨ 選択した時間帯の1週間分を提案してもらう
           </button>
         </div>
 
@@ -324,11 +340,9 @@
         </div>
 
         <div id="aiAssistantStatus" class="text-[11px] text-orange-700 font-bold empty:hidden"></div>
-        <!-- 提案カード（差分チェック選択式） -->
         <div id="aiSuggestionsContainer" class="space-y-2"></div>
       </div>
 
-      <!-- 下部：選択反映バー -->
       <div id="aiApplyBar" class="hidden px-4 py-3 border-t border-orange-100 bg-orange-50/90 shrink-0">
         <button type="button" onclick="applySelectedAiSuggestions()" class="w-full bg-orange-500 text-white text-xs font-bold py-2.5 rounded-xl shadow-sm active:bg-orange-600">
           選択した提案を献立に反映する
@@ -597,7 +611,7 @@
       if (tab === "settings") loadSettingsForm();
     }
 
-    // ===== 分数・パーセント対応の倍率計算（バグ修正版） =====
+    // ===== 分数・パーセント対応の倍率計算 =====
     function formatScaledValue(val) {
       const rounded = Math.round(val * 100) / 100;
       const fracMap = [
@@ -612,7 +626,6 @@
 
     function scaleIngredientsText(text, factor) {
       if (!text || factor === 1) return text;
-      // 1) 全角スラッシュを半角に統一して、分数（例: 1/3）→ 小数・％（例: 0.8%）→ 整数の順に処理
       const normalized = text.replace(/／/g, "/");
       return normalized.replace(/(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)\s*(%|％)|(\d+(?:\.\d+)?)/g, (match, num, den, pctNum, pctSym, plainNum) => {
         if (num && den) {
@@ -620,7 +633,7 @@
           return formatScaledValue(val);
         }
         if (pctNum && pctSym) {
-          return match; // 0.8% などのパーセント表記は掛けない
+          return match;
         }
         if (plainNum) {
           const val = parseFloat(plainNum) * factor;
@@ -696,7 +709,7 @@
       timerSeconds = 0; updateTimerUI();
     }
 
-    // ===== フェーズ2：AI献立アシスタント（自動作成 / バランス改善 / 逆引き） =====
+    // ===== フェーズ2：AI献立アシスタント（朝・昼・夜選択対応） =====
     function openAiAssistantModal(defaultTab = "auto") {
       document.getElementById("aiAssistantModal").classList.remove("hidden");
       switchAiAssistantTab(defaultTab);
@@ -708,11 +721,9 @@
       ["auto", "balance", "fridge"].forEach(t => {
         document.getElementById(`aiPanel-${t}`).classList.toggle("hidden", t !== tab);
         const btn = document.getElementById(`aiTab-${t}`);
-        if (t === tab) {
-          btn.className = "py-2.5 text-orange-600 border-b-2 border-orange-500";
-        } else {
-          btn.className = "py-2.5 text-gray-400 border-b-2 border-transparent";
-        }
+        btn.className = t === tab
+          ? "py-2.5 text-orange-600 border-b-2 border-orange-500"
+          : "py-2.5 text-gray-400 border-b-2 border-transparent";
       });
       pendingAiSuggestions = [];
       document.getElementById("aiSuggestionsContainer").innerHTML = "";
@@ -828,6 +839,16 @@
 
     async function runAiAutoMenu() {
       const statusEl = document.getElementById("aiAssistantStatus");
+      const checkedMeals = Array.from(document.querySelectorAll('input[name="aiAutoMeal"]:checked')).map(el => el.value);
+      if (checkedMeals.length === 0) {
+        alert("朝・昼・夜のいずれかを1つ以上選んでください。");
+        return;
+      }
+
+      const mealLabels = checkedMeals.map(k => MEALS.find(m => m.key === k)?.label || k).join("・");
+      const mealKeysStr = checkedMeals.map(k => `"${k}"`).join(" / ");
+      const totalCount = 7 * checkedMeals.length;
+
       const cond = document.getElementById("aiMenuCondition").value.trim();
       const modeText = aiMenuMode === "existing"
         ? "必ず下記の登録済みレシピのみから選んでください（source: 'existing'）。"
@@ -836,14 +857,15 @@
           : "登録済みレシピを優先しつつ、足りない分や副菜は新規提案を混ぜてください。";
 
       const recipeListStr = state.recipes.map(r => `id:${r.id} / ${r.name}`).join("\n");
-      statusEl.textContent = "AIが1週間分の献立を考えています…";
+      statusEl.textContent = `AIが1週間分の${mealLabels}を考えています…`;
       try {
-        const arr = await callGeminiJsonArray(`1週間（月〜日）の夜ご飯（meal:"dinner"）を7件提案してください。
+        const arr = await callGeminiJsonArray(`1週間（月〜日）の「${mealLabels}」（mealは ${mealKeysStr} の各1件ずつ、計${totalCount}件）を提案してください。
 条件：${cond || "バランスよく"}
 ルール：${modeText}
+朝は手軽なもの、昼は麺や丼・作り置き活用など、夜は主菜・副菜のバランスを意識して時間帯に合ったメニューにしてください。
 登録済みレシピを使う場合は source:"existing" と recipeId を指定。新規提案は source:"new" とし、ingredients（改行区切り）と steps（番号付き改行区切り）を必ず書いてください。
 出力はJSON配列のみ：
-[{"day":"月","meal":"dinner","action":"add","source":"existing","recipeId":"r_xxx","name":"料理名","ingredients":"","steps":"","reason":"選定理由"}]
+[{"day":"月","meal":"${checkedMeals[0]}","action":"add","source":"existing","recipeId":"r_xxx","name":"料理名","ingredients":"","steps":"","reason":"選定理由"}]
 
 【登録済みレシピ】
 ${recipeListStr || "なし"}`);
@@ -1568,7 +1590,7 @@ ${rawList.join("\n")}`);
       saveState(); renderRecipesView(); renderMenuView();
     }
 
-    // ===== AI相談チャット =====
+    // ===== AI相談チャット（ボタン＋言葉で保存・上書きの両対応） =====
     function consultRecipeWithAI(id) {
       const r = state.recipes.find(x => x.id === id); if (!r) return;
       chatTargetRecipeId = id; switchTab("chat");
@@ -1606,6 +1628,11 @@ ${rawList.join("\n")}`);
           }
           const sb = document.createElement("button"); sb.type = "button"; sb.className = "text-[11px] font-bold text-orange-600 bg-orange-50 border border-orange-200 px-2.5 py-1 rounded-full"; sb.textContent = target ? "📖 新規として保存" : "📖 この内容をレシピ帳に保存"; sb.onclick = () => saveChatMessageAsRecipe(idx, sb); row.appendChild(sb);
           wrap.appendChild(row);
+        } else if (!isUser && msg.saved) {
+          const lbl = document.createElement("span");
+          lbl.className = "text-[10px] text-emerald-600 font-bold px-1";
+          lbl.textContent = msg.savedMode === "overwrite" ? "✓ 元のレシピを上書き済み" : "✓ レシピ帳に保存済み";
+          wrap.appendChild(lbl);
         }
         container.appendChild(wrap);
       });
@@ -1632,7 +1659,8 @@ ${rawList.join("\n")}`);
         if (p.tags.length) target.tags = p.tags;
         delete target.nutrition;
         if (state.shopping.aiList) state.shopping.aiDirty = true;
-        msg.saved = true; saveState(); renderRecipesView(); renderMenuView(); renderChatView(); alert("上書きしました！");
+        msg.saved = true; msg.savedMode = "overwrite";
+        saveState(); renderRecipesView(); renderMenuView(); renderChatView(); alert("上書きしました！");
       } catch (e) { alert("抽出に失敗しました。"); btn.disabled = false; btn.textContent = "🔄 元のレシピを上書き"; }
     }
     async function saveChatMessageAsRecipe(idx, btn) {
@@ -1641,7 +1669,8 @@ ${rawList.join("\n")}`);
       try {
         const p = await extractRecipeJsonFromChatText(msg.text);
         state.recipes.unshift({ id: "r_" + Date.now(), ...p });
-        msg.saved = true; saveState(); renderRecipesView(); renderChatView(); alert(`「${p.name}」を保存しました！`);
+        msg.saved = true; msg.savedMode = "new";
+        saveState(); renderRecipesView(); renderChatView(); alert(`「${p.name}」を保存しました！`);
       } catch (e) { alert("抽出に失敗しました。"); btn.disabled = false; btn.textContent = "📖 この内容をレシピ帳に保存"; }
     }
     function sendQuickChat(t) { document.getElementById("chatInput").value = t; sendChatMessage(); }
@@ -1649,7 +1678,56 @@ ${rawList.join("\n")}`);
       const input = document.getElementById("chatInput"), btn = document.getElementById("chatSendBtn"), text = input.value.trim();
       if (!text) return;
       const apiKey = state.settings?.apiKey?.trim(); if (!apiKey) { alert("APIキーを設定してください。"); return; }
-      state.chat.push({ role: "user", text }); input.value = ""; renderChatView(); saveState(); btn.disabled = true;
+
+      // チャットの言葉での上書き・保存トリガー
+      const wantsOverwrite = /上書き|更新して/.test(text) && !/どう|方法|やり方/.test(text);
+      const wantsSave = /(レシピ|これ|それ|この作り方|さっきの)?.*(保存|登録|追加)して/.test(text) && !/どう|方法|やり方/.test(text);
+      const lastModelIdx = [...state.chat].map((m, i) => ({ m, i })).reverse().find(x => x.m.role === "model")?.i;
+
+      state.chat.push({ role: "user", text });
+      input.value = "";
+      renderChatView();
+      saveState();
+      btn.disabled = true;
+
+      if (wantsOverwrite && chatTargetRecipeId && lastModelIdx !== undefined) {
+        const target = state.recipes.find(x => x.id === chatTargetRecipeId);
+        if (target) {
+          try {
+            const targetMsg = state.chat[lastModelIdx];
+            const p = await extractRecipeJsonFromChatText(targetMsg.text);
+            Object.assign(target, { name: p.name || target.name, ingredients: p.ingredients || target.ingredients, steps: p.steps || target.steps });
+            if (p.tags.length) target.tags = p.tags;
+            delete target.nutrition;
+            if (state.shopping.aiList) state.shopping.aiDirty = true;
+            targetMsg.saved = true; targetMsg.savedMode = "overwrite";
+            state.chat.push({ role: "model", saved: true, savedMode: "overwrite", text: `「${target.name}」を上書き更新しました！` });
+            saveState(); renderRecipesView(); renderMenuView(); renderChatView();
+            window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+          } catch (e) {
+            state.chat.push({ role: "model", text: "直前の回答からレシピをうまく抽出できませんでした。回答下の「🔄 元のレシピを上書き」ボタンも試してみてください。" });
+            saveState(); renderChatView();
+          } finally { btn.disabled = false; }
+          return;
+        }
+      }
+
+      if (wantsSave && lastModelIdx !== undefined) {
+        try {
+          const targetMsg = state.chat[lastModelIdx];
+          const p = await extractRecipeJsonFromChatText(targetMsg.text);
+          state.recipes.unshift({ id: "r_" + Date.now(), ...p });
+          targetMsg.saved = true; targetMsg.savedMode = "new";
+          state.chat.push({ role: "model", saved: true, savedMode: "new", text: `「${p.name}」をレシピ帳に新規保存しました！\n「📖 レシピ」タブから確認・編集できます。` });
+          saveState(); renderRecipesView(); renderChatView();
+          window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+        } catch (e) {
+          state.chat.push({ role: "model", text: "直前の回答からレシピをうまく抽出できませんでした。回答下の保存ボタンも試してみてください。" });
+          saveState(); renderChatView();
+        } finally { btn.disabled = false; }
+        return;
+      }
+
       try {
         const model = state.settings?.model || "gemini-3.5-flash-lite";
         const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
