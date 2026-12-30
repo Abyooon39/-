@@ -114,7 +114,7 @@
           </button>
         </div>
 
-        <!-- AI取り込み（URL / コピペ / スクショ） -->
+        <!-- AI取り込み（URL / コピペ / 複数枚スクショ） -->
         <div class="bg-orange-50 border border-orange-200 rounded-xl p-3 space-y-3">
           <div class="space-y-1.5">
             <span class="block text-xs font-bold text-orange-700">🔗 URLからAI自動入力</span>
@@ -139,10 +139,10 @@
           <div class="border-t border-orange-200/70"></div>
 
           <div class="space-y-1.5">
-            <span class="block text-xs font-bold text-orange-700">📸 スクショからAI自動入力</span>
+            <span class="block text-xs font-bold text-orange-700">📸 スクショからAI自動入力（複数枚OK）</span>
             <label class="block w-full text-center bg-white text-orange-600 border border-orange-300 text-xs font-bold py-2 rounded-lg cursor-pointer active:bg-orange-100">
-              画像を選んで読み取る
-              <input type="file" accept="image/*" class="hidden" onchange="extractRecipeFromImage(event)" />
+              画像を選んで読み取る（複数選択可）
+              <input type="file" accept="image/*" multiple class="hidden" onchange="extractRecipeFromImage(event)" />
             </label>
           </div>
 
@@ -202,7 +202,6 @@
 
     <!-- ④ AI相談ビュー -->
     <section id="view-chat" class="hidden flex flex-col gap-3">
-      <!-- 対象レシピ表示バナー（既存レシピの相談・上書きモード） -->
       <div id="chatTargetBanner" class="hidden bg-indigo-50 border border-indigo-200 rounded-2xl p-3 space-y-1.5 overflow-hidden">
         <div class="flex items-center justify-between gap-2">
           <div class="text-xs font-bold text-indigo-800 truncate min-w-0">
@@ -225,10 +224,8 @@
         <div id="chatQuickButtons" class="flex flex-wrap gap-1.5"></div>
       </div>
 
-      <!-- チャットログ -->
       <div id="chatMessagesContainer" class="space-y-2.5 min-h-[240px]"></div>
 
-      <!-- 入力欄 -->
       <div class="bg-white rounded-2xl p-2.5 shadow-sm border border-orange-200 flex items-end gap-2">
         <textarea id="chatInput" rows="2" placeholder="例：卵焼きの作り方を教えて / 保存して…" class="flex-1 min-w-0 text-sm px-2 py-1 focus:outline-none resize-none"></textarea>
         <button type="button" id="chatSendBtn" onclick="sendChatMessage()" class="bg-orange-500 text-white text-xs font-bold px-3.5 py-2.5 rounded-xl active:bg-orange-600 shrink-0">
@@ -261,7 +258,6 @@
         </button>
       </div>
 
-      <!-- バックアップ -->
       <div class="bg-white rounded-2xl p-4 shadow-sm border border-orange-100 space-y-3">
         <h2 class="font-bold text-gray-800 text-sm">💾 バックアップ・復元</h2>
         <p class="text-xs text-gray-500 leading-relaxed">
@@ -281,7 +277,7 @@
 
   </main>
 
-  <!-- 献立編集モーダル -->
+  <!-- 献立編集モーダル（＋他の曜日へコピー機能） -->
   <div id="slotModal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center">
     <div class="bg-white w-full max-w-md rounded-t-2xl sm:rounded-2xl max-h-[85vh] flex flex-col overflow-hidden shadow-xl">
       <div class="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
@@ -289,10 +285,40 @@
         <button type="button" onclick="closeSlotModal()" class="text-gray-400 text-xl font-bold px-2">×</button>
       </div>
       <div class="p-4 overflow-y-auto space-y-4">
-        <div class="space-y-1.5">
-          <div class="text-xs font-bold text-gray-500">登録中のメニュー</div>
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <div class="text-xs font-bold text-gray-500">登録中のメニュー</div>
+            <button type="button" id="toggleCopyPanelBtn" onclick="toggleCopyPanel()" class="hidden text-[11px] font-bold text-orange-600 bg-orange-50 border border-orange-200 px-2.5 py-0.5 rounded-full active:bg-orange-100">
+              📋 他の曜日にコピー
+            </button>
+          </div>
           <div id="slotCurrentList" class="space-y-1.5"></div>
+
+          <!-- コピー先選択パネル -->
+          <div id="slotCopyPanel" class="hidden bg-orange-50/80 border border-orange-200 rounded-xl p-2.5 space-y-2">
+            <div class="text-[11px] font-bold text-orange-800">コピー先をタップ：</div>
+            <div class="flex items-center gap-1.5">
+              <select id="copyTargetDay" class="flex-1 bg-white border border-orange-200 rounded-lg px-2 py-1.5 text-xs">
+                <option value="月">月曜日</option>
+                <option value="火">火曜日</option>
+                <option value="水">水曜日</option>
+                <option value="木">木曜日</option>
+                <option value="金">金曜日</option>
+                <option value="土">土曜日</option>
+                <option value="日">日曜日</option>
+              </select>
+              <select id="copyTargetMeal" class="flex-1 bg-white border border-orange-200 rounded-lg px-2 py-1.5 text-xs">
+                <option value="breakfast">朝</option>
+                <option value="lunch">昼</option>
+                <option value="dinner">夜</option>
+              </select>
+              <button type="button" onclick="executeCopySlot()" class="bg-orange-500 text-white text-xs font-bold px-3 py-1.5 rounded-lg active:bg-orange-600 shrink-0">
+                コピー
+              </button>
+            </div>
+          </div>
         </div>
+
         <div class="space-y-1.5">
           <div class="text-xs font-bold text-gray-500">手入力で追加</div>
           <div class="flex gap-2">
@@ -344,14 +370,51 @@
     </div>
   </div>
 
-  <!-- 1日の作り方一覧モーダル -->
+  <!-- 1日の作り方一覧モーダル（倍率切替・画面消灯防止・キッチンタイマー） -->
   <div id="dayRecipesModal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center">
-    <div class="bg-white w-full max-w-md rounded-t-2xl sm:rounded-2xl max-h-[88vh] flex flex-col overflow-hidden shadow-xl">
-      <div class="px-4 py-3 border-b border-orange-100 bg-orange-50 flex items-center justify-between">
-        <h3 id="dayRecipesModalTitle" class="font-bold text-orange-800 text-base">作り方一覧</h3>
+    <div class="bg-white w-full max-w-md rounded-t-2xl sm:rounded-2xl max-h-[90vh] flex flex-col overflow-hidden shadow-xl">
+      <!-- ヘッダー -->
+      <div class="px-4 py-3 border-b border-orange-100 bg-orange-50 flex items-center justify-between shrink-0">
+        <div>
+          <h3 id="dayRecipesModalTitle" class="font-bold text-orange-800 text-base">作り方一覧</h3>
+          <div id="wakeLockBadge" class="text-[10px] text-emerald-700 font-bold hidden">☀️ 画面消灯を防止中</div>
+        </div>
         <button type="button" onclick="closeDayRecipesModal()" class="text-orange-700 text-xl font-bold px-2">×</button>
       </div>
-      <div id="dayRecipesContent" class="p-4 overflow-y-auto overflow-x-hidden space-y-4"></div>
+
+      <!-- 倍率切り替えバー -->
+      <div class="px-4 py-2 border-b border-gray-100 bg-white flex items-center justify-between gap-2 shrink-0">
+        <span class="text-[11px] font-bold text-gray-600 shrink-0">材料の倍率：</span>
+        <div class="flex gap-1.5 flex-1 justify-end" id="scaleBtnGroup">
+          <button type="button" onclick="setRecipeScale(0.5)" data-scale="0.5" class="scale-btn text-xs font-bold px-2.5 py-1 rounded-lg border border-gray-200 bg-white text-gray-600">0.5倍</button>
+          <button type="button" onclick="setRecipeScale(1)" data-scale="1" class="scale-btn text-xs font-bold px-2.5 py-1 rounded-lg border border-orange-500 bg-orange-500 text-white">1倍</button>
+          <button type="button" onclick="setRecipeScale(1.5)" data-scale="1.5" class="scale-btn text-xs font-bold px-2.5 py-1 rounded-lg border border-gray-200 bg-white text-gray-600">1.5倍</button>
+          <button type="button" onclick="setRecipeScale(2)" data-scale="2" class="scale-btn text-xs font-bold px-2.5 py-1 rounded-lg border border-gray-200 bg-white text-gray-600">2倍</button>
+        </div>
+      </div>
+
+      <!-- 本文 -->
+      <div id="dayRecipesContent" class="p-4 overflow-y-auto overflow-x-hidden space-y-4 flex-1"></div>
+
+      <!-- キッチンタイマー（下部固定） -->
+      <div class="px-4 py-2.5 border-t border-orange-100 bg-orange-50/90 shrink-0 space-y-2">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-bold text-orange-800">⏱ タイマー</span>
+            <span id="timerDisplay" class="font-mono text-xl font-bold text-gray-900 tabular-nums">00:00</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" id="timerStartPauseBtn" onclick="toggleTimer()" class="bg-orange-500 text-white text-xs font-bold px-3 py-1.5 rounded-lg active:bg-orange-600">スタート</button>
+            <button type="button" onclick="resetTimer()" class="bg-white text-gray-600 border border-gray-200 text-xs font-bold px-2.5 py-1.5 rounded-lg active:bg-gray-100">リセット</button>
+          </div>
+        </div>
+        <div class="flex gap-1.5 justify-between">
+          <button type="button" onclick="adjustTimer(-60)" class="flex-1 bg-white border border-orange-200 text-gray-700 text-[11px] font-bold py-1.5 rounded-lg active:bg-orange-100">-1分</button>
+          <button type="button" onclick="adjustTimer(-10)" class="flex-1 bg-white border border-orange-200 text-gray-700 text-[11px] font-bold py-1.5 rounded-lg active:bg-orange-100">-10秒</button>
+          <button type="button" onclick="adjustTimer(10)" class="flex-1 bg-white border border-orange-200 text-orange-700 text-[11px] font-bold py-1.5 rounded-lg active:bg-orange-100">+10秒</button>
+          <button type="button" onclick="adjustTimer(60)" class="flex-1 bg-white border border-orange-200 text-orange-700 text-[11px] font-bold py-1.5 rounded-lg active:bg-orange-100">+1分</button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -440,6 +503,13 @@
     let selectedSlotTag = "";
     let chatTargetRecipeId = null;
 
+    // 作り方一覧（倍率・WakeLock・タイマー）
+    let currentDayModalDay = null;
+    let currentRecipeScale = 1;
+    let wakeLockObj = null;
+    let timerSeconds = 0;
+    let timerInterval = null;
+
     function loadState() {
       try {
         const saved = localStorage.getItem(STORAGE_KEY);
@@ -491,7 +561,133 @@
       if (tab === "settings") loadSettingsForm();
     }
 
-    // ===== AI相談チャット（既存レシピの上書き＆新規保存対応） =====
+    // ===== Wake Lock（画面消灯防止） =====
+    async function requestWakeLock() {
+      const badge = document.getElementById("wakeLockBadge");
+      try {
+        if ("wakeLock" in navigator) {
+          wakeLockObj = await navigator.wakeLock.request("screen");
+          badge?.classList.remove("hidden");
+          wakeLockObj.addEventListener("release", () => {
+            badge?.classList.add("hidden");
+          });
+        }
+      } catch (_) {
+        badge?.classList.add("hidden");
+      }
+    }
+
+    async function releaseWakeLock() {
+      try {
+        if (wakeLockObj) {
+          await wakeLockObj.release();
+          wakeLockObj = null;
+        }
+      } catch (_) {}
+      document.getElementById("wakeLockBadge")?.classList.add("hidden");
+    }
+
+    // ===== キッチンタイマー（1分/10秒単位） =====
+    function updateTimerUI() {
+      const m = Math.floor(timerSeconds / 60);
+      const s = timerSeconds % 60;
+      const disp = document.getElementById("timerDisplay");
+      if (disp) disp.textContent = `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+      const btn = document.getElementById("timerStartPauseBtn");
+      if (btn) btn.textContent = timerInterval ? "停止" : "スタート";
+    }
+
+    function adjustTimer(delta) {
+      timerSeconds = Math.max(0, timerSeconds + delta);
+      updateTimerUI();
+    }
+
+    function playTimerBeep() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        [0, 0.25, 0.5].forEach(delay => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.value = 880;
+          gain.gain.value = 0.2;
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(ctx.currentTime + delay);
+          osc.stop(ctx.currentTime + delay + 0.15);
+        });
+      } catch (_) {}
+    }
+
+    function toggleTimer() {
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+        updateTimerUI();
+        return;
+      }
+      if (timerSeconds <= 0) return;
+      timerInterval = setInterval(() => {
+        timerSeconds -= 1;
+        updateTimerUI();
+        if (timerSeconds <= 0) {
+          clearInterval(timerInterval);
+          timerInterval = null;
+          updateTimerUI();
+          playTimerBeep();
+          if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+          alert("⏰ タイマーが終了しました！");
+        }
+      }, 1000);
+      updateTimerUI();
+    }
+
+    function resetTimer() {
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+      timerSeconds = 0;
+      updateTimerUI();
+    }
+
+    // ===== 材料の倍率計算（表示のみ・元データ非破壊） =====
+    function formatScaledNumber(num) {
+      const rounded = Math.round(num * 100) / 100;
+      return Number.isInteger(rounded) ? String(rounded) : String(parseFloat(rounded.toFixed(2)));
+    }
+
+    function scaleIngredientsText(text, factor) {
+      if (!text || factor === 1) return text;
+      return text.replace(/(\d+)\s*\/\s*(\d+)|(\d+(?:\.\d+)?)/g, (match, num, den, dec) => {
+        if (num && den) {
+          const val = (parseFloat(num) / parseFloat(den)) * factor;
+          return formatScaledNumber(val);
+        }
+        if (dec) {
+          const val = parseFloat(dec) * factor;
+          return formatScaledNumber(val);
+        }
+        return match;
+      });
+    }
+
+    function setRecipeScale(factor) {
+      currentRecipeScale = factor;
+      document.querySelectorAll(".scale-btn").forEach(btn => {
+        const s = parseFloat(btn.getAttribute("data-scale"));
+        if (s === factor) {
+          btn.className = "scale-btn text-xs font-bold px-2.5 py-1 rounded-lg border border-orange-500 bg-orange-500 text-white";
+        } else {
+          btn.className = "scale-btn text-xs font-bold px-2.5 py-1 rounded-lg border border-gray-200 bg-white text-gray-600";
+        }
+      });
+      if (currentDayModalDay) renderDayRecipesContent(currentDayModalDay);
+    }
+
+    // ===== AI相談チャット =====
     function consultRecipeWithAI(recipeId) {
       const r = state.recipes.find(x => x.id === recipeId);
       if (!r) return;
@@ -561,9 +757,7 @@ ${targetRecipe.steps || "未登録"}
       if (!container) return;
 
       const targetRecipe = chatTargetRecipeId ? state.recipes.find(x => x.id === chatTargetRecipeId) : null;
-      if (chatTargetRecipeId && !targetRecipe) {
-        chatTargetRecipeId = null;
-      }
+      if (chatTargetRecipeId && !targetRecipe) chatTargetRecipeId = null;
 
       if (targetRecipe) {
         banner?.classList.remove("hidden");
@@ -608,7 +802,6 @@ ${targetRecipe.steps || "未登録"}
         if (!isUser && !msg.saved && msg.text.length >= 25) {
           const btnRow = document.createElement("div");
           btnRow.className = "flex flex-wrap gap-1.5";
-
           if (targetRecipe) {
             const overwriteBtn = document.createElement("button");
             overwriteBtn.type = "button";
@@ -617,14 +810,12 @@ ${targetRecipe.steps || "未登録"}
             overwriteBtn.onclick = () => overwriteRecipeFromChat(idx, targetRecipe.id, overwriteBtn);
             btnRow.appendChild(overwriteBtn);
           }
-
           const saveBtn = document.createElement("button");
           saveBtn.type = "button";
           saveBtn.className = "text-[11px] font-bold text-orange-600 bg-orange-50 border border-orange-200 px-2.5 py-1 rounded-full active:bg-orange-100";
           saveBtn.textContent = targetRecipe ? "📖 新規として保存" : "📖 この内容をレシピ帳に保存";
           saveBtn.onclick = () => saveChatMessageAsRecipe(idx, saveBtn);
           btnRow.appendChild(saveBtn);
-
           wrap.appendChild(btnRow);
         } else if (!isUser && msg.saved) {
           const savedLabel = document.createElement("span");
@@ -686,10 +877,7 @@ ${rawText.slice(0, 12000)}`
       }
       if (!confirm(`「${target.name}」をこの内容で上書きしますか？`)) return;
 
-      if (btnEl) {
-        btnEl.disabled = true;
-        btnEl.textContent = "上書き中…";
-      }
+      if (btnEl) { btnEl.disabled = true; btnEl.textContent = "上書き中…"; }
       try {
         const parsed = await extractRecipeJsonFromChatText(msg.text);
         target.name = parsed.name || target.name;
@@ -708,10 +896,7 @@ ${rawText.slice(0, 12000)}`
       } catch (err) {
         console.error(err);
         alert("レシピの抽出・上書きに失敗しました。");
-        if (btnEl) {
-          btnEl.disabled = false;
-          btnEl.textContent = "🔄 元のレシピを上書き";
-        }
+        if (btnEl) { btnEl.disabled = false; btnEl.textContent = "🔄 元のレシピを上書き"; }
       }
     }
 
@@ -722,10 +907,7 @@ ${rawText.slice(0, 12000)}`
         alert("先に「設定」タブでGemini APIキーを保存してください。");
         return;
       }
-      if (btnEl) {
-        btnEl.disabled = true;
-        btnEl.textContent = "解析・保存中…";
-      }
+      if (btnEl) { btnEl.disabled = true; btnEl.textContent = "解析・保存中…"; }
       try {
         const parsed = await extractRecipeJsonFromChatText(msg.text);
         const newRecipe = { id: "r_" + Date.now(), ...parsed };
@@ -739,10 +921,7 @@ ${rawText.slice(0, 12000)}`
       } catch (err) {
         console.error(err);
         alert("レシピの抽出に失敗しました。レシピの内容が含まれる回答で試してみてください。");
-        if (btnEl) {
-          btnEl.disabled = false;
-          btnEl.textContent = "📖 この内容をレシピ帳に保存";
-        }
+        if (btnEl) { btnEl.disabled = false; btnEl.textContent = "📖 この内容をレシピ帳に保存"; }
       }
     }
 
@@ -773,10 +952,7 @@ ${rawText.slice(0, 12000)}`
       renderChatView();
       saveState();
 
-      if (btn) {
-        btn.disabled = true;
-        btn.textContent = "…";
-      }
+      if (btn) { btn.disabled = true; btn.textContent = "…"; }
 
       if (wantsOverwrite && chatTargetRecipeId && lastModelIdx !== undefined) {
         const target = state.recipes.find(x => x.id === chatTargetRecipeId);
@@ -876,10 +1052,7 @@ ${rawText.slice(0, 12000)}`
         saveState();
         renderChatView();
       } finally {
-        if (btn) {
-          btn.disabled = false;
-          btn.textContent = "送信";
-        }
+        if (btn) { btn.disabled = false; btn.textContent = "送信"; }
       }
     }
 
@@ -945,12 +1118,7 @@ ${rawText.slice(0, 12000)}`
       if (state.shopping.aiList && state.shopping.aiList.length > 0) {
         state.shopping.aiList.forEach(it => {
           const cat = CATEGORY_META.some(c => c.key === it.category) ? it.category : "その他食材";
-          grouped[cat].push({
-            key: `ai_${it.label}_${cat}`,
-            label: it.label,
-            count: 1,
-            isExtra: false
-          });
+          grouped[cat].push({ key: `ai_${it.label}_${cat}`, label: it.label, count: 1, isExtra: false });
         });
       } else {
         const rawList = collectRawIngredients();
@@ -964,21 +1132,12 @@ ${rawText.slice(0, 12000)}`
             counts.set(k, { key: k, label: line, count: 1, category: cat, isExtra: false });
           }
         });
-        counts.forEach(item => {
-          grouped[item.category].push(item);
-        });
+        counts.forEach(item => { grouped[item.category].push(item); });
       }
 
       (state.shopping.extras || []).forEach(ex => {
         const cat = CATEGORY_META.some(c => c.key === ex.category) ? ex.category : "その他食材";
-        grouped[cat].push({
-          key: `extra_${ex.id}`,
-          id: ex.id,
-          label: ex.text,
-          count: 1,
-          category: cat,
-          isExtra: true
-        });
+        grouped[cat].push({ key: `extra_${ex.id}`, id: ex.id, label: ex.text, count: 1, category: cat, isExtra: true });
       });
 
       CATEGORY_META.forEach(c => {
@@ -1216,10 +1375,7 @@ ${rawList.join("\n")}`;
       if (!editingExtraId) return;
       const text = document.getElementById("editExtraTextInput").value.trim();
       const category = document.getElementById("editExtraCategorySelect").value;
-      if (!text) {
-        alert("内容を入力してください");
-        return;
-      }
+      if (!text) { alert("内容を入力してください"); return; }
       const item = state.shopping.extras.find(ex => ex.id === editingExtraId);
       if (item) {
         item.text = text;
@@ -1311,7 +1467,16 @@ ${rawList.join("\n")}`;
 
     // ===== 1日の作り方一覧モーダル =====
     function openDayRecipesModal(day) {
+      currentDayModalDay = day;
+      currentRecipeScale = 1;
       document.getElementById("dayRecipesModalTitle").textContent = `${day}曜日の作り方一覧`;
+      setRecipeScale(1);
+      updateTimerUI();
+      document.getElementById("dayRecipesModal").classList.remove("hidden");
+      requestWakeLock();
+    }
+
+    function renderDayRecipesContent(day) {
       const contentEl = document.getElementById("dayRecipesContent");
       contentEl.innerHTML = "";
 
@@ -1327,6 +1492,7 @@ ${rawList.join("\n")}`;
         section.innerHTML = `
           <div class="flex items-center gap-2 border-b border-gray-100 pb-1">
             <span class="text-xs font-bold px-2 py-0.5 rounded-md ${meal.color}">${meal.label}</span>
+            ${currentRecipeScale !== 1 ? `<span class="text-[10px] font-bold text-orange-600">※材料 ${currentRecipeScale}倍で表示中</span>` : ""}
           </div>
         `;
 
@@ -1339,10 +1505,11 @@ ${rawList.join("\n")}`;
               const tagsHtml = (Array.isArray(r.tags) && r.tags.length > 0)
                 ? `<div class="flex flex-wrap gap-1">${r.tags.map(t => `<span class="text-[10px] bg-white text-orange-700 border border-orange-200 px-1.5 py-0.5 rounded-full">#${escapeHtml(t)}</span>`).join("")}</div>`
                 : "";
+              const scaledIng = r.ingredients ? scaleIngredientsText(r.ingredients, currentRecipeScale) : "";
               itemCard.innerHTML = `
                 <h4 class="font-bold text-gray-800 text-sm break-words">📖 ${escapeHtml(r.name)}</h4>
                 ${tagsHtml}
-                ${r.ingredients ? `<div class="text-xs text-gray-700 whitespace-pre-wrap break-words"><span class="font-bold text-orange-700">材料：</span>\n${escapeHtml(r.ingredients)}</div>` : ""}
+                ${scaledIng ? `<div class="text-xs text-gray-700 whitespace-pre-wrap break-words"><span class="font-bold text-orange-700">材料：</span>\n${escapeHtml(scaledIng)}</div>` : ""}
                 ${r.steps ? `<div class="text-xs text-gray-700 whitespace-pre-wrap break-all"><span class="font-bold text-orange-700">手順・メモ：</span>\n${escapeHtml(r.steps)}</div>` : `<div class="text-xs text-gray-400">手順はまだ登録されていません</div>`}
               `;
             } else {
@@ -1362,20 +1529,21 @@ ${rawList.join("\n")}`;
       if (!hasAny) {
         contentEl.innerHTML = `<div class="text-center text-gray-400 text-xs py-10">この日の献立はまだ登録されていません。<br>朝・昼・夜をタップして追加してください。</div>`;
       }
-
-      document.getElementById("dayRecipesModal").classList.remove("hidden");
     }
 
     function closeDayRecipesModal() {
       document.getElementById("dayRecipesModal").classList.add("hidden");
+      currentDayModalDay = null;
+      releaseWakeLock();
     }
 
-    // ===== 献立編集モーダル =====
+    // ===== 献立編集モーダル（＋コピー機能） =====
     function openSlotModal(day, mealKey, mealLabel) {
       activeSlot = { day, mealKey };
       selectedSlotTag = "";
       document.getElementById("slotModalTitle").textContent = `${day}曜日の${mealLabel}`;
       document.getElementById("manualMealInput").value = "";
+      document.getElementById("slotCopyPanel")?.classList.add("hidden");
       const searchEl = document.getElementById("slotRecipeSearchInput");
       if (searchEl) searchEl.value = "";
       renderSlotModal();
@@ -1387,12 +1555,45 @@ ${rawList.join("\n")}`;
       activeSlot = null;
     }
 
+    function toggleCopyPanel() {
+      const panel = document.getElementById("slotCopyPanel");
+      if (!panel) return;
+      panel.classList.toggle("hidden");
+    }
+
+    function executeCopySlot() {
+      if (!activeSlot) return;
+      const srcKey = `${activeSlot.day}_${activeSlot.mealKey}`;
+      const srcItems = state.menu[srcKey] || [];
+      if (srcItems.length === 0) return;
+
+      const targetDay = document.getElementById("copyTargetDay").value;
+      const targetMeal = document.getElementById("copyTargetMeal").value;
+      const targetKey = `${targetDay}_${targetMeal}`;
+      if (srcKey === targetKey) {
+        alert("コピー元と同じ曜日・時間帯です。別の場所を選んでください。");
+        return;
+      }
+
+      if (!state.menu[targetKey]) state.menu[targetKey] = [];
+      const cloned = srcItems.map(it => ({ ...it }));
+      state.menu[targetKey].push(...cloned);
+      if (state.shopping.aiList) state.shopping.aiDirty = true;
+      saveState();
+      renderMenuView();
+      document.getElementById("slotCopyPanel")?.classList.add("hidden");
+      const mealLabel = MEALS.find(m => m.key === targetMeal)?.label || "";
+      alert(`${targetDay}曜日の${mealLabel}にコピーしました！`);
+    }
+
     function renderSlotModal() {
       if (!activeSlot) return;
       const { day, mealKey } = activeSlot;
       const key = `${day}_${mealKey}`;
       const items = state.menu[key] || [];
       const listEl = document.getElementById("slotCurrentList");
+      const copyBtn = document.getElementById("toggleCopyPanelBtn");
+      copyBtn?.classList.toggle("hidden", items.length === 0);
       listEl.innerHTML = "";
 
       if (items.length === 0) {
@@ -1422,10 +1623,7 @@ ${rawList.join("\n")}`;
       const bar = document.getElementById("slotTagFilterBar");
       if (!bar) return;
       const tags = getAllTags();
-      if (tags.length === 0) {
-        bar.innerHTML = "";
-        return;
-      }
+      if (tags.length === 0) { bar.innerHTML = ""; return; }
       bar.innerHTML = `
         <button type="button" onclick="selectSlotTag('')" class="text-[10px] px-2 py-0.5 rounded-full border font-bold ${selectedSlotTag === "" ? "bg-orange-500 text-white border-orange-500" : "bg-white text-gray-600 border-gray-200"}">すべて</button>
         ${tags.map(t => `
@@ -1505,10 +1703,7 @@ ${rawList.join("\n")}`;
     // ===== レシピ帳 + タグ + 編集 + AI相談 + 検索 =====
     function parseTagsInput(raw) {
       return [...new Set(
-        String(raw || "")
-          .split(/[\s,、]+/)
-          .map(t => t.replace(/^#/, "").trim())
-          .filter(Boolean)
+        String(raw || "").split(/[\s,、]+/).map(t => t.replace(/^#/, "").trim()).filter(Boolean)
       )].slice(0, 3);
     }
 
@@ -1516,10 +1711,7 @@ ${rawList.join("\n")}`;
       const input = document.getElementById("recipeTagsInput");
       const current = parseTagsInput(input.value);
       if (current.includes(tag)) return;
-      if (current.length >= 3) {
-        alert("タグは最大3つまで設定できます");
-        return;
-      }
+      if (current.length >= 3) { alert("タグは最大3つまで設定できます"); return; }
       current.push(tag);
       input.value = current.join(" ");
     }
@@ -1527,9 +1719,7 @@ ${rawList.join("\n")}`;
     function getAllTags() {
       const set = new Set();
       state.recipes.forEach(r => {
-        if (Array.isArray(r.tags)) {
-          r.tags.forEach(t => { if (t) set.add(t); });
-        }
+        if (Array.isArray(r.tags)) r.tags.forEach(t => { if (t) set.add(t); });
       });
       return [...set].sort((a, b) => a.localeCompare(b, "ja"));
     }
@@ -1548,10 +1738,7 @@ ${rawList.join("\n")}`;
       const bar = document.getElementById("recipeTagFilterBar");
       if (!bar) return;
       const tags = getAllTags();
-      if (tags.length === 0) {
-        bar.innerHTML = "";
-        return;
-      }
+      if (tags.length === 0) { bar.innerHTML = ""; return; }
       bar.innerHTML = `
         <button type="button" onclick="selectRecipeTag('')" class="text-[11px] px-2.5 py-1 rounded-full border font-bold ${selectedRecipeTag === "" ? "bg-orange-500 text-white border-orange-500" : "bg-white text-gray-600 border-orange-200"}">すべて</button>
         ${tags.map(t => `
@@ -1647,10 +1834,7 @@ ${rawList.join("\n")}`;
       const ingEl = document.getElementById("recipeIngredientsInput");
       const stepsEl = document.getElementById("recipeStepsInput");
       const name = nameEl.value.trim();
-      if (!name) {
-        alert("料理名を入力してください");
-        return;
-      }
+      if (!name) { alert("料理名を入力してください"); return; }
       const tags = parseTagsInput(tagsEl.value);
 
       if (editingRecipeId) {
@@ -1757,9 +1941,7 @@ ${rawList.join("\n")}`;
           }
         }
 
-        if (!pageText || pageText.trim().length < 30) {
-          throw new Error("ページ本文を取得できませんでした");
-        }
+        if (!pageText || pageText.trim().length < 30) throw new Error("ページ本文を取得できませんでした");
 
         if (statusEl) statusEl.textContent = "AIで材料・手順を整理中…";
         await parseRecipeTextWithAI(pageText, targetUrl);
@@ -1776,14 +1958,8 @@ ${rawList.join("\n")}`;
       const rawText = (pasteEl?.value || "").trim();
       const statusEl = document.getElementById("aiStatus");
 
-      if (!rawText) {
-        alert("先にレシピページの文章を貼り付けてください。");
-        return;
-      }
-      if (!state.settings?.apiKey?.trim()) {
-        alert("先に「設定」タブでGemini APIキーを保存してください。");
-        return;
-      }
+      if (!rawText) { alert("先にレシピページの文章を貼り付けてください。"); return; }
+      if (!state.settings?.apiKey?.trim()) { alert("先に「設定」タブでGemini APIキーを保存してください。"); return; }
 
       if (statusEl) statusEl.textContent = "貼り付けた文章をAIで整理中…";
       try {
@@ -1796,10 +1972,10 @@ ${rawList.join("\n")}`;
       }
     }
 
-    // ===== AIスクショ解析 =====
+    // ===== AIスクショ解析（複数枚対応） =====
     async function extractRecipeFromImage(event) {
-      const file = event.target.files?.[0];
-      if (!file) return;
+      const files = Array.from(event.target.files || []);
+      if (files.length === 0) return;
       const apiKey = state.settings?.apiKey?.trim();
       if (!apiKey) {
         alert("先に「設定」タブでGemini APIキーを保存してください。");
@@ -1808,15 +1984,22 @@ ${rawList.join("\n")}`;
       }
       const model = state.settings?.model || "gemini-3.5-flash-lite";
       const statusEl = document.getElementById("aiStatus");
-      if (statusEl) statusEl.textContent = "AIでレシピを読み取り中…";
+      if (statusEl) statusEl.textContent = `AIで${files.length}枚の画像からレシピを読み取り中…`;
 
       try {
-        const base64 = await new Promise((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(reader.result.split(",")[1]);
-          reader.onerror = reject;
-          reader.readAsDataURL(file);
-        });
+        const imageParts = await Promise.all(
+          files.map(file => new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve({
+              inline_data: {
+                mime_type: file.type || "image/jpeg",
+                data: reader.result.split(",")[1]
+              }
+            });
+            reader.onerror = reject;
+            reader.readAsDataURL(file);
+          }))
+        );
 
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
         const res = await fetch(url, {
@@ -1825,8 +2008,8 @@ ${rawList.join("\n")}`;
           body: JSON.stringify({
             contents: [{
               parts: [
-                { text: 'この画像から料理のレシピを抽出し、次のJSON形式のみで返してください: {"name":"料理名","ingredients":"材料の箇条書き","steps":"手順の箇条書き"}' },
-                { inline_data: { mime_type: file.type || "image/jpeg", data: base64 } }
+                { text: 'これらの画像（複数枚の場合あり）から1つの料理のレシピを統合して抽出し、次のJSON形式のみで返してください: {"name":"料理名","ingredients":"材料の箇条書き（改行区切り）","steps":"手順の箇条書き（番号付き・改行区切り）"}' },
+                ...imageParts
               ]
             }]
           })
@@ -1839,10 +2022,10 @@ ${rawList.join("\n")}`;
         document.getElementById("recipeNameInput").value = parsed.name || "";
         document.getElementById("recipeIngredientsInput").value = parsed.ingredients || "";
         document.getElementById("recipeStepsInput").value = parsed.steps || "";
-        if (statusEl) statusEl.textContent = "読み取り完了！内容を確認して保存してください。";
+        if (statusEl) statusEl.textContent = `${files.length}枚から読み取り完了！内容を確認して保存してください。`;
       } catch (err) {
         console.error(err);
-        if (statusEl) statusEl.textContent = "読み取りに失敗しました。APIキーやモデル名を確認してください。";
+        if (statusEl) statusEl.textContent = "読み取りに失敗しました。APIキーやモデル名、画像枚数を確認してください。";
       } finally {
         event.target.value = "";
       }
