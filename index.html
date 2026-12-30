@@ -38,6 +38,9 @@
     <button id="clearWeekBtn" onclick="clearAllMenu()" class="text-xs text-gray-500 border border-gray-200 px-2.5 py-1 rounded-lg active:bg-gray-100">
       週リセット
     </button>
+    <button id="clearShopChecksBtn" onclick="clearShoppingChecks()" class="hidden text-xs text-gray-500 border border-gray-200 px-2.5 py-1 rounded-lg active:bg-gray-100">
+      チェック解除
+    </button>
   </header>
 
   <!-- メインコンテンツ -->
@@ -46,7 +49,45 @@
     <!-- ① 献立ビュー -->
     <section id="view-menu" class="space-y-3"></section>
 
-    <!-- ② レシピ帳ビュー -->
+    <!-- ② 買い物リストビュー -->
+    <section id="view-shopping" class="hidden space-y-4">
+      <!-- 手入力で買い足し -->
+      <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-orange-100 space-y-2">
+        <div class="text-xs font-bold text-gray-700">＋ 買い物メモを追加</div>
+        <div class="flex gap-2">
+          <input id="extraShopInput" type="text" placeholder="例：卵 1パック、牛乳…" class="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400" />
+          <select id="extraShopType" class="border border-gray-300 rounded-lg px-2 py-2 text-xs bg-white focus:outline-none">
+            <option value="ingredient">食材</option>
+            <option value="seasoning">調味料</option>
+          </select>
+          <button type="button" onclick="addExtraShoppingItem()" class="bg-orange-500 text-white text-xs font-bold px-3 rounded-lg active:bg-orange-600 shrink-0">追加</button>
+        </div>
+      </div>
+
+      <!-- 食材リスト -->
+      <div class="bg-white rounded-2xl shadow-sm border border-orange-100 overflow-hidden">
+        <div class="bg-emerald-50 px-4 py-2.5 border-b border-emerald-100 flex items-center justify-between">
+          <h2 class="font-bold text-sm text-emerald-800">🥬 食材</h2>
+          <span id="ingCountBadge" class="text-[11px] font-bold text-emerald-700">0 件</span>
+        </div>
+        <div id="shoppingIngredientsList" class="divide-y divide-gray-100"></div>
+      </div>
+
+      <!-- 調味料リスト -->
+      <div class="bg-white rounded-2xl shadow-sm border border-orange-100 overflow-hidden">
+        <div class="bg-amber-50 px-4 py-2.5 border-b border-amber-100 flex items-center justify-between">
+          <h2 class="font-bold text-sm text-amber-800">🧂 調味料</h2>
+          <span id="seaCountBadge" class="text-[11px] font-bold text-amber-700">0 件</span>
+        </div>
+        <div id="shoppingSeasoningsList" class="divide-y divide-gray-100"></div>
+      </div>
+
+      <p class="text-[11px] text-gray-400 px-1 leading-relaxed">
+        ※ 献立に登録されたレシピの「材料」から自動で振り分けています。分類が違う場合は右側の「⇄」ボタンで移動できます。
+      </p>
+    </section>
+
+    <!-- ③ レシピ帳ビュー -->
     <section id="view-recipes" class="hidden space-y-4">
       <!-- 新規レシピ登録カード -->
       <div class="bg-white rounded-2xl p-4 shadow-sm border border-orange-100 space-y-3">
@@ -125,7 +166,7 @@
       </div>
     </section>
 
-    <!-- ③ 設定ビュー -->
+    <!-- ④ 設定ビュー -->
     <section id="view-settings" class="hidden space-y-4">
       <div class="bg-white rounded-2xl p-4 shadow-sm border border-orange-100 space-y-3">
         <h2 class="font-bold text-gray-800 text-sm">🤖 Gemini API 設定</h2>
@@ -177,12 +218,10 @@
         <button type="button" onclick="closeSlotModal()" class="text-gray-400 text-xl font-bold px-2">×</button>
       </div>
       <div class="p-4 overflow-y-auto space-y-4">
-        <!-- 現在の登録 -->
         <div class="space-y-1.5">
           <div class="text-xs font-bold text-gray-500">登録中のメニュー</div>
           <div id="slotCurrentList" class="space-y-1.5"></div>
         </div>
-        <!-- 手入力 -->
         <div class="space-y-1.5">
           <div class="text-xs font-bold text-gray-500">手入力で追加</div>
           <div class="flex gap-2">
@@ -190,7 +229,6 @@
             <button type="button" onclick="addManualMeal()" class="bg-orange-500 text-white text-sm font-bold px-4 rounded-lg active:bg-orange-600 shrink-0">追加</button>
           </div>
         </div>
-        <!-- レシピ帳から選ぶ + 検索 -->
         <div class="space-y-2">
           <div class="text-xs font-bold text-gray-500">レシピ帳から追加</div>
           <div class="relative">
@@ -218,15 +256,19 @@
   <nav class="bottom-nav fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur border-t border-orange-100 flex justify-around items-center">
     <button id="tab-menu" type="button" onclick="switchTab('menu')" class="flex-1 py-2.5 flex flex-col items-center text-orange-500">
       <span class="text-xl leading-none">📅</span>
-      <span class="text-[11px] font-bold mt-1">献立</span>
+      <span class="text-[10px] font-bold mt-1">献立</span>
+    </button>
+    <button id="tab-shopping" type="button" onclick="switchTab('shopping')" class="flex-1 py-2.5 flex flex-col items-center text-gray-400">
+      <span class="text-xl leading-none">🛒</span>
+      <span class="text-[10px] font-bold mt-1">買い物</span>
     </button>
     <button id="tab-recipes" type="button" onclick="switchTab('recipes')" class="flex-1 py-2.5 flex flex-col items-center text-gray-400">
       <span class="text-xl leading-none">📖</span>
-      <span class="text-[11px] font-bold mt-1">レシピ帳</span>
+      <span class="text-[10px] font-bold mt-1">レシピ帳</span>
     </button>
     <button id="tab-settings" type="button" onclick="switchTab('settings')" class="flex-1 py-2.5 flex flex-col items-center text-gray-400">
       <span class="text-xl leading-none">⚙️</span>
-      <span class="text-[11px] font-bold mt-1">設定</span>
+      <span class="text-[10px] font-bold mt-1">設定</span>
     </button>
   </nav>
 
@@ -239,10 +281,27 @@
       { key: "dinner", label: "夜", color: "bg-orange-100 text-orange-800" }
     ];
 
+    // 調味料判定キーワード
+    const SEASONING_KEYWORDS = [
+      "しょうゆ", "醤油", "しょう油", "みりん", "味醂", "酒", "料理酒", "日本酒",
+      "砂糖", "さとう", "上白糖", "きび砂糖", "はちみつ", "ハチミツ", "蜂蜜", "ラカント",
+      "塩", "しお", "塩こしょう", "塩コショウ", "塩胡椒", "こしょう", "コショウ", "胡椒", "ブラックペッパー",
+      "酢", "お酢", "米酢", "穀物酢", "黒酢", "ポン酢", "ぽん酢", "めんつゆ", "麺つゆ", "白だし",
+      "味噌", "みそ", "赤味噌", "白味噌", "ごま油", "胡麻油", "サラダ油", "オリーブオイル", "油",
+      "バター", "マヨネーズ", "ケチャップ", "ソース", "中濃ソース", "ウスターソース", "オイスターソース",
+      "鶏ガラスープ", "鶏がらスープ", "鶏ガラ", "コンソメ", "ほんだし", "だしの素", "和風だし", "中華だし", "だし",
+      "にんにく", "ニンニク", "大蒜", "しょうが", "ショウガ", "生姜", "チューブ",
+      "豆板醤", "コチュジャン", "甜麺醤", "テンメンジャン", "ごま", "ゴマ", "白ごま", "いりごま", "すりごま",
+      "カレー粉", "カレー", "七味", "一味", "唐辛子", "輪切り唐辛子", "わさび", "からし", "粒マスタード", "マスタード",
+      "片栗粉", "小麦粉", "薄力粉", "強力粉", "米粉", "パン粉", "天ぷら粉", "豆乳", "水", "湯", "熱湯",
+      "大さじ", "小さじ", "少々", "適量", "お好みで"
+    ];
+
     let state = {
       menu: {},
       recipes: [],
-      settings: { apiKey: "", model: "gemini-3.5-flash-lite" }
+      settings: { apiKey: "", model: "gemini-3.5-flash-lite" },
+      shopping: { checks: {}, extras: [], categoryOverrides: {} }
     };
     let activeSlot = null;
 
@@ -254,7 +313,12 @@
           state = {
             menu: parsed.menu || {},
             recipes: Array.isArray(parsed.recipes) ? parsed.recipes : [],
-            settings: parsed.settings || { apiKey: "", model: "gemini-3.5-flash-lite" }
+            settings: parsed.settings || { apiKey: "", model: "gemini-3.5-flash-lite" },
+            shopping: {
+              checks: parsed.shopping?.checks || {},
+              extras: Array.isArray(parsed.shopping?.extras) ? parsed.shopping.extras : [],
+              categoryOverrides: parsed.shopping?.categoryOverrides || {}
+            }
           };
         }
       } catch (e) {
@@ -267,7 +331,7 @@
     }
 
     function switchTab(tab) {
-      ["menu", "recipes", "settings"].forEach(name => {
+      ["menu", "shopping", "recipes", "settings"].forEach(name => {
         const view = document.getElementById(`view-${name}`);
         const btn = document.getElementById(`tab-${name}`);
         if (name === tab) {
@@ -280,11 +344,178 @@
           btn.classList.add("text-gray-400");
         }
       });
-      const resetBtn = document.getElementById("clearWeekBtn");
-      if (resetBtn) resetBtn.classList.toggle("hidden", tab !== "menu");
+      document.getElementById("clearWeekBtn")?.classList.toggle("hidden", tab !== "menu");
+      document.getElementById("clearShopChecksBtn")?.classList.toggle("hidden", tab !== "shopping");
       if (tab === "menu") renderMenuView();
+      if (tab === "shopping") renderShoppingView();
       if (tab === "recipes") renderRecipesView();
       if (tab === "settings") loadSettingsForm();
+    }
+
+    // ===== 買い物リスト集計・分類 =====
+    function isSeasoningLine(text) {
+      if (/^[★☆◎●○▲△■□◆◇【\(（]?\s*[A-Za-zＡ-Ｚａ-ｚ]\b/.test(text)) return true;
+      if (/^[★☆◎●◆]/.test(text)) return true;
+      const lower = text.toLowerCase();
+      return SEASONING_KEYWORDS.some(kw => lower.includes(kw.toLowerCase()));
+    }
+
+    function cleanIngredientLine(raw) {
+      return raw
+        .replace(/^[・•\-*＊\d]+[\.\)）\s]*/, "")
+        .replace(/^[★☆◎●○▲△■□◆◇]\s*/, "")
+        .trim();
+    }
+
+    function buildShoppingItems() {
+      const counts = new Map();
+
+      DAYS.forEach(day => {
+        MEALS.forEach(meal => {
+          const items = state.menu[`${day}_${meal.key}`] || [];
+          items.forEach(it => {
+            if (it.type !== "recipe") return;
+            const r = state.recipes.find(x => x.id === it.recipeId);
+            if (!r || !r.ingredients) return;
+
+            // 改行または読点で分割
+            const lines = r.ingredients
+              .split(/\n|,|、/)
+              .map(cleanIngredientLine)
+              .filter(line => line.length > 0);
+
+            lines.forEach(line => {
+              const key = line.toLowerCase();
+              if (counts.has(key)) {
+                counts.get(key).count += 1;
+              } else {
+                const override = state.shopping.categoryOverrides[key];
+                const category = override || (isSeasoningLine(line) ? "seasoning" : "ingredient");
+                counts.set(key, { key, label: line, count: 1, category, isExtra: false });
+              }
+            });
+          });
+        });
+      });
+
+      // 手入力の買い足しを追加
+      const extras = (state.shopping.extras || []).map(ex => ({
+        key: `extra_${ex.id}`,
+        id: ex.id,
+        label: ex.text,
+        count: 1,
+        category: ex.category || "ingredient",
+        isExtra: true
+      }));
+
+      const all = [...counts.values(), ...extras];
+      return {
+        ingredients: all.filter(i => i.category === "ingredient"),
+        seasonings: all.filter(i => i.category === "seasoning")
+      };
+    }
+
+    function renderShoppingView() {
+      const ingContainer = document.getElementById("shoppingIngredientsList");
+      const seaContainer = document.getElementById("shoppingSeasoningsList");
+      const ingBadge = document.getElementById("ingCountBadge");
+      const seaBadge = document.getElementById("seaCountBadge");
+      if (!ingContainer || !seaContainer) return;
+
+      const { ingredients, seasonings } = buildShoppingItems();
+      ingBadge.textContent = `${ingredients.length} 件`;
+      seaBadge.textContent = `${seasonings.length} 件`;
+
+      const renderGroup = (container, items, emptyText) => {
+        container.innerHTML = "";
+        if (items.length === 0) {
+          container.innerHTML = `<div class="px-4 py-6 text-center text-xs text-gray-400">${emptyText}</div>`;
+          return;
+        }
+        items.forEach(item => {
+          const checked = !!state.shopping.checks[item.key];
+          const row = document.createElement("div");
+          row.className = "px-3.5 py-2.5 flex items-center gap-2.5";
+
+          const checkBtn = document.createElement("button");
+          checkBtn.type = "button";
+          checkBtn.className = "flex-1 flex items-center gap-2.5 text-left";
+          checkBtn.onclick = () => toggleShoppingCheck(item.key);
+          checkBtn.innerHTML = `
+            <span class="w-5 h-5 rounded-md border flex items-center justify-center shrink-0 text-xs font-bold ${checked ? "bg-orange-500 border-orange-500 text-white" : "border-gray-300 bg-white"}">
+              ${checked ? "✓" : ""}
+            </span>
+            <span class="text-sm ${checked ? "line-through text-gray-400" : "text-gray-800"}">
+              ${escapeHtml(item.label)}${item.count > 1 ? ` <span class="text-xs font-bold text-orange-600">(×${item.count})</span>` : ""}
+            </span>
+          `;
+          row.appendChild(checkBtn);
+
+          if (item.isExtra) {
+            const delBtn = document.createElement("button");
+            delBtn.type = "button";
+            delBtn.className = "text-xs text-red-400 font-bold px-1.5 py-1 shrink-0";
+            delBtn.textContent = "削除";
+            delBtn.onclick = () => deleteExtraShoppingItem(item.id);
+            row.appendChild(delBtn);
+          } else {
+            const swapBtn = document.createElement("button");
+            swapBtn.type = "button";
+            swapBtn.title = item.category === "ingredient" ? "調味料へ移動" : "食材へ移動";
+            swapBtn.className = "text-xs text-gray-400 border border-gray-200 rounded-md px-1.5 py-0.5 shrink-0 active:bg-gray-100";
+            swapBtn.textContent = "⇄";
+            swapBtn.onclick = () => swapShoppingCategory(item.key, item.category);
+            row.appendChild(swapBtn);
+          }
+
+          container.appendChild(row);
+        });
+      };
+
+      renderGroup(ingContainer, ingredients, "食材はまだありません（献立にレシピを登録すると自動で出ます）");
+      renderGroup(seaContainer, seasonings, "調味料はまだありません");
+    }
+
+    function toggleShoppingCheck(key) {
+      if (state.shopping.checks[key]) {
+        delete state.shopping.checks[key];
+      } else {
+        state.shopping.checks[key] = true;
+      }
+      saveState();
+      renderShoppingView();
+    }
+
+    function swapShoppingCategory(key, currentCategory) {
+      const next = currentCategory === "ingredient" ? "seasoning" : "ingredient";
+      state.shopping.categoryOverrides[key] = next;
+      saveState();
+      renderShoppingView();
+    }
+
+    function addExtraShoppingItem() {
+      const input = document.getElementById("extraShopInput");
+      const type = document.getElementById("extraShopType").value;
+      const text = input.value.trim();
+      if (!text) return;
+      state.shopping.extras.unshift({ id: Date.now().toString(), text, category: type });
+      input.value = "";
+      saveState();
+      renderShoppingView();
+    }
+
+    function deleteExtraShoppingItem(id) {
+      state.shopping.extras = state.shopping.extras.filter(ex => ex.id !== id);
+      delete state.shopping.checks[`extra_${id}`];
+      saveState();
+      renderShoppingView();
+    }
+
+    function clearShoppingChecks() {
+      if (!confirm("買い物リストのチェックをすべて外しますか？")) return;
+      state.shopping.checks = {};
+      saveState();
+      renderShoppingView();
     }
 
     // ===== 1週間の献立ビュー =====
@@ -643,13 +874,11 @@
       let pageText = "";
 
       try {
-        // 経路1: r.jina.ai
         try {
           const r1 = await fetch(`https://r.jina.ai/${targetUrl}`);
           if (r1.ok) pageText = await r1.text();
         } catch (_) {}
 
-        // 経路2: allorigins.win（HTMLからテキスト抽出）
         if (!pageText || pageText.trim().length < 50) {
           const r2 = await fetch(`https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`);
           if (r2.ok) {
@@ -771,7 +1000,8 @@
       const payload = {
         exportedAt: new Date().toISOString(),
         menu: state.menu,
-        recipes: state.recipes
+        recipes: state.recipes,
+        shopping: state.shopping
       };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
@@ -791,8 +1021,16 @@
           const parsed = JSON.parse(reader.result);
           if (parsed.menu) state.menu = parsed.menu;
           if (Array.isArray(parsed.recipes)) state.recipes = parsed.recipes;
+          if (parsed.shopping) {
+            state.shopping = {
+              checks: parsed.shopping.checks || {},
+              extras: Array.isArray(parsed.shopping.extras) ? parsed.shopping.extras : [],
+              categoryOverrides: parsed.shopping.categoryOverrides || {}
+            };
+          }
           saveState();
           renderMenuView();
+          renderShoppingView();
           renderRecipesView();
           alert("バックアップから復元しました！");
         } catch (err) {
