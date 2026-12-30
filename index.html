@@ -54,7 +54,6 @@
 
     <!-- ① 献立ビュー -->
     <section id="view-menu" class="space-y-3">
-      <!-- フェーズ2：ツールバー -->
       <div class="grid grid-cols-3 gap-2">
         <button type="button" onclick="openAiAssistantModal('auto')" class="bg-gradient-to-r from-orange-500 to-amber-500 text-white text-[11px] font-bold py-2.5 px-2 rounded-xl shadow-sm active:opacity-90 flex flex-col items-center gap-0.5">
           <span class="text-sm leading-none">✨</span>
@@ -268,7 +267,7 @@
 
   </main>
 
-  <!-- AI献立アシスタントモーダル（朝昼夜選択 / バランス改善 / 逆引き） -->
+  <!-- AI献立アシスタントモーダル -->
   <div id="aiAssistantModal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center">
     <div class="bg-white w-full max-w-md rounded-t-2xl sm:rounded-2xl max-h-[90vh] flex flex-col overflow-hidden shadow-xl">
       <div class="px-4 py-3 border-b border-orange-100 bg-orange-50 flex items-center justify-between shrink-0">
@@ -458,7 +457,7 @@
     </div>
   </div>
 
-  <!-- 1日の作り方一覧モーダル（倍率修正版・昇格ボタン・WakeLock・タイマー） -->
+  <!-- 1日の作り方一覧モーダル -->
   <div id="dayRecipesModal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center">
     <div class="bg-white w-full max-w-md rounded-t-2xl sm:rounded-2xl max-h-[90vh] flex flex-col overflow-hidden shadow-xl">
       <div class="px-4 py-3 border-b border-orange-100 bg-orange-50 flex items-center justify-between shrink-0">
@@ -593,6 +592,12 @@
 
     function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
 
+    function formatNutritionText(n, includeServings = false) {
+      if (!n) return "";
+      const base = `約${n.kcal}kcal / 1人分（たんぱく質${n.p}g 脂質${n.f}g 炭水化物${n.c}g）`;
+      return includeServings && n.servings ? `約${n.kcal}kcal / 1人分（全${n.servings}人前推定・たんぱく質${n.p}g 脂質${n.f}g 炭水化物${n.c}g）` : base;
+    }
+
     function switchTab(tab) {
       ["menu", "shopping", "recipes", "chat", "settings"].forEach(name => {
         const view = document.getElementById(`view-${name}`);
@@ -628,17 +633,9 @@
       if (!text || factor === 1) return text;
       const normalized = text.replace(/／/g, "/");
       return normalized.replace(/(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)\s*(%|％)|(\d+(?:\.\d+)?)/g, (match, num, den, pctNum, pctSym, plainNum) => {
-        if (num && den) {
-          const val = (parseFloat(num) / parseFloat(den)) * factor;
-          return formatScaledValue(val);
-        }
-        if (pctNum && pctSym) {
-          return match;
-        }
-        if (plainNum) {
-          const val = parseFloat(plainNum) * factor;
-          return formatScaledValue(val);
-        }
+        if (num && den) return formatScaledValue((parseFloat(num) / parseFloat(den)) * factor);
+        if (pctNum && pctSym) return match;
+        if (plainNum) return formatScaledValue(parseFloat(plainNum) * factor);
         return match;
       });
     }
@@ -709,7 +706,7 @@
       timerSeconds = 0; updateTimerUI();
     }
 
-    // ===== フェーズ2：AI献立アシスタント（朝・昼・夜選択対応） =====
+    // ===== AI献立アシスタント（朝・昼・夜選択 ＆ 新規提案のカロリー自動付与） =====
     function openAiAssistantModal(defaultTab = "auto") {
       document.getElementById("aiAssistantModal").classList.remove("hidden");
       switchAiAssistantTab(defaultTab);
@@ -757,8 +754,26 @@
       return JSON.parse(match[0]);
     }
 
+    function normalizeNutrition(raw) {
+      if (!raw || typeof raw !== "object") return null;
+      const kcal = Math.round(Number(raw.kcal) || 0);
+      if (kcal <= 0) return null;
+      return {
+        servings: Number(raw.servings) || 1,
+        kcal,
+        p: Math.round(Number(raw.p) || 0),
+        f: Math.round(Number(raw.f) || 0),
+        c: Math.round(Number(raw.c) || 0)
+      };
+    }
+
     function renderAiSuggestions(list) {
-      pendingAiSuggestions = list.map((item, i) => ({ ...item, _checked: true, _idx: i }));
+      pendingAiSuggestions = list.map((item, i) => ({
+        ...item,
+        _nutrition: normalizeNutrition(item.nutrition || (item.kcal ? item : null)),
+        _checked: true,
+        _idx: i
+      }));
       const container = document.getElementById("aiSuggestionsContainer");
       const applyBar = document.getElementById("aiApplyBar");
       container.innerHTML = "";
@@ -778,6 +793,10 @@
           ? `<span class="text-[10px] font-bold bg-rose-100 text-rose-700 px-1.5 py-0.5 rounded">差し替え</span>`
           : `<span class="text-[10px] font-bold bg-emerald-100 text-emerald-700 px-1.5 py-0.5 rounded">追加</span>`;
 
+        const nutBadge = s._nutrition
+          ? `<div class="text-[10px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-1.5 py-0.5 rounded-full inline-block">🔥 ${escapeHtml(formatNutritionText(s._nutrition))}</div>`
+          : "";
+
         const card = document.createElement("label");
         card.className = "flex items-start gap-2.5 bg-gray-50 border border-gray-200 rounded-xl p-3 cursor-pointer";
         card.innerHTML = `
@@ -789,6 +808,7 @@
               ${badge}
             </div>
             <div class="text-sm font-bold text-gray-900 break-words">${escapeHtml(s.name)}</div>
+            ${nutBadge}
             ${s.reason ? `<div class="text-[11px] text-gray-500 leading-snug">${escapeHtml(s.reason)}</div>` : ""}
           </div>
         `;
@@ -820,7 +840,8 @@
               name: s.name || "AI提案メニュー",
               ingredients: s.ingredients || "",
               steps: s.steps || "",
-              tags: Array.isArray(s.tags) ? s.tags.slice(0, 3) : ["AI提案"]
+              tags: Array.isArray(s.tags) ? s.tags.slice(0, 3) : ["AI提案"],
+              nutrition: s._nutrition || null
             };
 
         if (s.action === "replace") {
@@ -863,9 +884,9 @@
 条件：${cond || "バランスよく"}
 ルール：${modeText}
 朝は手軽なもの、昼は麺や丼・作り置き活用など、夜は主菜・副菜のバランスを意識して時間帯に合ったメニューにしてください。
-登録済みレシピを使う場合は source:"existing" と recipeId を指定。新規提案は source:"new" とし、ingredients（改行区切り）と steps（番号付き改行区切り）を必ず書いてください。
+登録済みレシピを使う場合は source:"existing" と recipeId を指定。新規提案は source:"new" とし、ingredients（改行区切り）と steps（番号付き改行区切り）と、1人分の概算栄養 nutrition({"servings":1,"kcal":400,"p":25,"f":12,"c":45})を必ず書いてください。
 出力はJSON配列のみ：
-[{"day":"月","meal":"${checkedMeals[0]}","action":"add","source":"existing","recipeId":"r_xxx","name":"料理名","ingredients":"","steps":"","reason":"選定理由"}]
+[{"day":"月","meal":"${checkedMeals[0]}","action":"add","source":"new","recipeId":"","name":"料理名","ingredients":"...","steps":"...","nutrition":{"servings":1,"kcal":420,"p":28,"f":10,"c":45},"reason":"選定理由"}]
 
 【登録済みレシピ】
 ${recipeListStr || "なし"}`);
@@ -883,10 +904,10 @@ ${recipeListStr || "なし"}`);
       const recipeListStr = state.recipes.map(r => `id:${r.id} / ${r.name}`).join("\n");
       try {
         const arr = await callGeminiJsonArray(`以下の1週間の献立を栄養バランス・彩り・野菜量の観点で診断し、改善提案（追加の副菜や差し替え）を3〜5件出してください。
-登録済みレシピがあれば source:"existing" と recipeId を指定し、なければ source:"new" で ingredients と steps を含めてください。
+登録済みレシピがあれば source:"existing" と recipeId を指定し、なければ source:"new" で ingredients と steps と nutrition({"servings":1,"kcal":120,"p":8,"f":3,"c":10})を必ず含めてください。
 action は "add"（追加）または "replace"（差し替え）。
 出力はJSON配列のみ：
-[{"day":"水","meal":"dinner","action":"add","source":"new","recipeId":"","name":"小松菜としらすのおひたし","ingredients":"小松菜 1/2袋\nしらす 大さじ2","steps":"1. ...","reason":"鉄分・カルシウムの補強"}]
+[{"day":"水","meal":"dinner","action":"add","source":"new","recipeId":"","name":"小松菜としらすのおひたし","ingredients":"小松菜 1/2袋\nしらす 大さじ2","steps":"1. ...","nutrition":{"servings":1,"kcal":65,"p":6,"f":1,"c":5},"reason":"鉄分・カルシウムの補強"}]
 
 【現在の献立】
 ${menuStr}
@@ -907,9 +928,9 @@ ${recipeListStr || "なし"}`);
       const recipeListStr = state.recipes.map(r => `id:${r.id} / ${r.name} (材料:${(r.ingredients || "").replace(/\n/g, ",")})`).join("\n");
       try {
         const arr = await callGeminiJsonArray(`余り食材「${fridge}」を優先的に消費できるメニューを3〜4件提案してください。
-登録済みレシピにあれば source:"existing" と recipeId を指定、なければ source:"new" で ingredients と steps を含めてください。
+登録済みレシピにあれば source:"existing" と recipeId を指定、なければ source:"new" で ingredients と steps と nutrition({"servings":1,"kcal":350,"p":20,"f":12,"c":30})を必ず含めてください。
 出力はJSON配列のみ：
-[{"day":"木","meal":"dinner","action":"add","source":"new","recipeId":"","name":"料理名","ingredients":"...","steps":"...","reason":"消費できる食材など"}]
+[{"day":"木","meal":"dinner","action":"add","source":"new","recipeId":"","name":"料理名","ingredients":"...","steps":"...","nutrition":{"servings":1,"kcal":350,"p":20,"f":12,"c":30},"reason":"消費できる食材など"}]
 
 【登録済みレシピ】
 ${recipeListStr || "なし"}`);
@@ -939,7 +960,7 @@ ${recipeListStr || "なし"}`);
       return lines.length ? lines.join("\n") : "未登録";
     }
 
-    // ===== 仮レシピ（ai_draft）を正式なレシピ帳に昇格 =====
+    // ===== 仮レシピ（ai_draft）を正式なレシピ帳に昇格（栄養データも引き継ぎ） =====
     function promoteDraftToRecipe(day, mealKey, idx) {
       const key = `${day}_${mealKey}`;
       const it = state.menu[key]?.[idx];
@@ -950,7 +971,8 @@ ${recipeListStr || "なし"}`);
         name: it.name,
         tags: Array.isArray(it.tags) ? it.tags.slice(0, 3) : [],
         ingredients: it.ingredients || "",
-        steps: it.steps || ""
+        steps: it.steps || "",
+        nutrition: it.nutrition || null
       });
       state.menu[key][idx] = { type: "recipe", recipeId: newId };
       saveState();
@@ -1064,7 +1086,7 @@ ${buildMenuSummaryForAI()}`);
       });
     }
 
-    // ===== カロリー・PFCのAI推定 =====
+    // ===== カロリー・栄養素のAI推定 =====
     async function estimateRecipeNutrition(recipeId, btnEl) {
       const r = state.recipes.find(x => x.id === recipeId);
       if (!r) return;
@@ -1074,7 +1096,7 @@ ${buildMenuSummaryForAI()}`);
       try {
         const model = state.settings?.model || "gemini-3.5-flash-lite";
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
-        const prompt = `以下のレシピの材料・分量から、まず「何人前か（表記があれば優先、なければ食材の総量から妥当な成人人数を推定）」を判断し、1人分の概算カロリー(kcal)とPFC（たんぱく質P・脂質F・炭水化物Cの各g）をJSONのみで返してください。
+        const prompt = `以下のレシピの材料・分量から、まず「何人前か（表記があれば優先、なければ食材の総量から妥当な成人人数を推定）」を判断し、1人分の概算カロリー(kcal)と栄養素（たんぱく質p・脂質f・炭水化物cの各g）をJSONのみで返してください。
 形式：{"servings":2,"kcal":380,"p":25,"f":12,"c":35}
 
 料理名：${r.name}
@@ -1090,13 +1112,7 @@ ${buildMenuSummaryForAI()}`);
         const match = rawText.match(/\{[\s\S]*\}/);
         if (!match) throw new Error("PARSE");
         const parsed = JSON.parse(match[0]);
-        r.nutrition = {
-          servings: Number(parsed.servings) || 1,
-          kcal: Math.round(Number(parsed.kcal) || 0),
-          p: Math.round(Number(parsed.p) || 0),
-          f: Math.round(Number(parsed.f) || 0),
-          c: Math.round(Number(parsed.c) || 0)
-        };
+        r.nutrition = normalizeNutrition(parsed);
         saveState();
         renderRecipesView();
         renderMenuView();
@@ -1106,7 +1122,7 @@ ${buildMenuSummaryForAI()}`);
       }
     }
 
-    // ===== 1週間の献立ビュー（曜日ごとの合計カロリー・PFC表示つき） =====
+    // ===== 1週間の献立ビュー（登録済み＋AI仮レシピの両方を合計＆漢字表記） =====
     function renderMenuView() {
       const container = document.getElementById("menuDaysContainer");
       if (!container) return;
@@ -1131,6 +1147,16 @@ ${buildMenuSummaryForAI()}`);
               } else if (r) {
                 uncalculatedCount += 1;
               }
+            } else if (it.type === "ai_draft") {
+              if (it.nutrition) {
+                dayKcal += Number(it.nutrition.kcal) || 0;
+                dayP += Number(it.nutrition.p) || 0;
+                dayF += Number(it.nutrition.f) || 0;
+                dayC += Number(it.nutrition.c) || 0;
+                hasNut = true;
+              } else {
+                uncalculatedCount += 1;
+              }
             }
           });
         });
@@ -1138,7 +1164,7 @@ ${buildMenuSummaryForAI()}`);
         const dayNutBadge = hasNut
           ? `<div class="flex flex-wrap items-center gap-1 mt-0.5">
                <span class="text-[10px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-1.5 py-0.5 rounded-full">
-                 🔥 約${dayKcal}kcal (P${dayP} F${dayF} C${dayC})
+                 🔥 約${dayKcal}kcal（たんぱく質${dayP}g 脂質${dayF}g 炭水化物${dayC}g）
                </span>
                ${uncalculatedCount > 0 ? `<span class="text-[10px] text-gray-400">※未計算${uncalculatedCount}件</span>` : ""}
              </div>`
@@ -1207,7 +1233,7 @@ ${buildMenuSummaryForAI()}`);
       renderMenuView();
     }
 
-    // ===== 1日の作り方一覧モーダル =====
+    // ===== 1日の作り方一覧モーダル（AI仮レシピのカロリーも漢字表示） =====
     function openDayRecipesModal(day) {
       currentDayModalDay = day;
       currentRecipeScale = 1;
@@ -1246,7 +1272,7 @@ ${buildMenuSummaryForAI()}`);
               itemCard.className = "bg-orange-50/60 border border-orange-100 rounded-xl p-3 space-y-2 overflow-hidden";
               const scaledIng = r.ingredients ? scaleIngredientsText(r.ingredients, currentRecipeScale) : "";
               const nutHtml = r.nutrition
-                ? `<div class="text-[10px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-full inline-block">🔥 約${r.nutrition.kcal}kcal / 1人分 (P${r.nutrition.p}g F${r.nutrition.f}g C${r.nutrition.c}g)</div>`
+                ? `<div class="text-[10px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-full inline-block">🔥 ${escapeHtml(formatNutritionText(r.nutrition))}</div>`
                 : "";
               itemCard.innerHTML = `
                 <h4 class="font-bold text-gray-800 text-sm break-words">📖 ${escapeHtml(r.name)}</h4>
@@ -1261,11 +1287,15 @@ ${buildMenuSummaryForAI()}`);
           } else if (it.type === "ai_draft") {
             itemCard.className = "bg-indigo-50/60 border border-indigo-200 rounded-xl p-3 space-y-2 overflow-hidden";
             const scaledIng = it.ingredients ? scaleIngredientsText(it.ingredients, currentRecipeScale) : "";
+            const nutHtml = it.nutrition
+              ? `<div class="text-[10px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-full inline-block">🔥 ${escapeHtml(formatNutritionText(it.nutrition))}</div>`
+              : "";
             itemCard.innerHTML = `
               <div class="flex items-start justify-between gap-2">
                 <h4 class="font-bold text-indigo-900 text-sm break-words">✨ ${escapeHtml(it.name)}</h4>
                 <button type="button" onclick="promoteDraftToRecipe('${day}','${meal.key}',${idx})" class="text-[10px] font-bold bg-indigo-600 text-white px-2.5 py-1 rounded-full shrink-0 active:bg-indigo-700">⭐ レシピ帳に登録</button>
               </div>
+              ${nutHtml}
               ${scaledIng ? `<div class="text-xs text-gray-700 whitespace-pre-wrap break-words"><span class="font-bold text-indigo-700">材料：</span>\n${escapeHtml(scaledIng)}</div>` : ""}
               ${it.steps ? `<div class="text-xs text-gray-700 whitespace-pre-wrap break-all"><span class="font-bold text-indigo-700">手順・メモ：</span>\n${escapeHtml(it.steps)}</div>` : ""}
             `;
@@ -1393,7 +1423,7 @@ ${buildMenuSummaryForAI()}`);
       saveState(); renderSlotModal(); renderMenuView();
     }
 
-    // ===== 買い物リスト（ai_draft の材料も自動収集） =====
+    // ===== 買い物リスト =====
     function normalizeBaseName(text) {
       return String(text || "").replace(/（[^）]*）|\([^)]*\)/g, "").replace(/\d+(\.\d+)?(\/\d+)?\s*(g|kg|ml|l|cc|個|本|玉|袋|パック|枚|片|かけ|丁|束|株|缶|杯|大さじ|小さじ|少々|適量|くらい|程度)?/gi, "").replace(/[\s・]/g, "").toLowerCase().trim();
     }
@@ -1534,7 +1564,7 @@ ${rawList.join("\n")}`);
     function deleteExtraShoppingItem(id) { state.shopping.extras = state.shopping.extras.filter(ex => ex.id !== id); delete state.shopping.checks[`extra_${id}`]; saveState(); renderShoppingView(); }
     function clearShoppingChecks() { if (!confirm("チェックをすべて外しますか？")) return; state.shopping.checks = {}; saveState(); renderShoppingView(); }
 
-    // ===== レシピ帳（＋カロリー表示） =====
+    // ===== レシピ帳（漢字栄養表記） =====
     function parseTagsInput(raw) { return [...new Set(String(raw || "").split(/[\s,、]+/).map(t => t.replace(/^#/, "").trim()).filter(Boolean))].slice(0, 3); }
     function appendQuickTag(tag) {
       const input = document.getElementById("recipeTagsInput"), cur = parseTagsInput(input.value);
@@ -1563,7 +1593,7 @@ ${rawList.join("\n")}`);
         card.className = "bg-white rounded-2xl p-4 shadow-sm border border-orange-100 overflow-hidden";
         const tagsHtml = (r.tags || []).length ? `<div class="flex flex-wrap gap-1 mt-1.5">${r.tags.map(t => `<span class="text-[10px] bg-orange-50 text-orange-700 border border-orange-200 px-2 py-0.5 rounded-full font-bold">#${escapeHtml(t)}</span>`).join("")}</div>` : "";
         const nutHtml = r.nutrition
-          ? `<div class="mt-1.5 text-[10px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-full inline-block">🔥 約${r.nutrition.kcal}kcal / 1人分 (全${r.nutrition.servings}人前推定・P${r.nutrition.p}g F${r.nutrition.f}g C${r.nutrition.c}g)</div>`
+          ? `<div class="mt-1.5 text-[10px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-full inline-block">🔥 ${escapeHtml(formatNutritionText(r.nutrition, true))}</div>`
           : `<button type="button" onclick="estimateRecipeNutrition('${r.id}', this)" class="mt-1.5 text-[10px] font-bold text-rose-600 bg-white border border-rose-200 px-2 py-0.5 rounded-full active:bg-rose-50">🔥 カロリー計算</button>`;
         card.innerHTML = `
           <div class="flex items-start justify-between gap-2">
@@ -1778,7 +1808,7 @@ ${rawList.join("\n")}`);
     }
     function clearChatHistory() { if (!confirm("履歴を削除しますか？")) return; state.chat = []; saveState(); renderChatView(); }
 
-    // ===== レシピ取り込み（URL / コピペ / 複数枚スクショ） =====
+    // ===== レシピ取り込み =====
     async function parseRecipeTextWithAI(rawText, sourceUrl = "") {
       const apiKey = state.settings?.apiKey?.trim(), model = state.settings?.model || "gemini-3.5-flash-lite";
       const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
