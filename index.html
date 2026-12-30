@@ -15,6 +15,10 @@
       --safe-top: env(safe-area-inset-top);
       --safe-bottom: env(safe-area-inset-bottom);
     }
+    html, body {
+      overflow-x: hidden;
+      max-width: 100%;
+    }
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", sans-serif;
       background-color: #fff7ed;
@@ -47,7 +51,7 @@
   </header>
 
   <!-- メインコンテンツ -->
-  <main class="max-w-md mx-auto p-3 space-y-3">
+  <main class="max-w-md mx-auto p-3 space-y-3 overflow-x-hidden">
 
     <!-- ① 献立ビュー -->
     <section id="view-menu" class="space-y-3"></section>
@@ -80,7 +84,7 @@
       <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-orange-100 space-y-2">
         <div class="text-xs font-bold text-gray-700">＋ 買い足しメモを追加</div>
         <div class="flex gap-2">
-          <input id="extraShopInput" type="text" placeholder="例：卵 1パック、ティッシュ…" class="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400" />
+          <input id="extraShopInput" type="text" placeholder="例：卵 1パック、ティッシュ…" class="flex-1 min-w-0 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400" />
           <select id="extraShopCategory" class="border border-gray-300 rounded-lg px-2 py-2 text-xs bg-white focus:outline-none">
             <option value="野菜・きのこ類">野菜</option>
             <option value="肉・魚類">肉・魚</option>
@@ -100,7 +104,7 @@
     <!-- ③ レシピ帳ビュー -->
     <section id="view-recipes" class="hidden space-y-4">
       <!-- 新規レシピ登録 / 編集カード -->
-      <div class="bg-white rounded-2xl p-4 shadow-sm border border-orange-100 space-y-3">
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-orange-100 space-y-3 overflow-hidden">
         <div class="flex items-center justify-between">
           <h2 id="recipeFormTitle" class="font-bold text-gray-800 text-sm flex items-center gap-1.5">
             <span>＋</span><span>新規レシピ登録</span>
@@ -115,7 +119,7 @@
           <div class="space-y-1.5">
             <span class="block text-xs font-bold text-orange-700">🔗 URLからAI自動入力</span>
             <div class="flex gap-2">
-              <input id="recipeUrlInput" type="url" placeholder="https://..." class="flex-1 bg-white border border-orange-200 rounded-lg px-2.5 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-orange-400" />
+              <input id="recipeUrlInput" type="url" placeholder="https://..." class="flex-1 min-w-0 bg-white border border-orange-200 rounded-lg px-2.5 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-orange-400" />
               <button type="button" onclick="extractRecipeFromUrl()" class="bg-orange-500 text-white text-xs font-bold px-3 rounded-lg active:bg-orange-600 shrink-0">
                 取得
               </button>
@@ -142,7 +146,7 @@
             </label>
           </div>
 
-          <p id="aiStatus" class="text-[11px] text-orange-700 leading-snug"></p>
+          <p id="aiStatus" class="text-[11px] text-orange-700 leading-snug break-words"></p>
         </div>
 
         <div class="space-y-2.5">
@@ -199,9 +203,9 @@
     <!-- ④ AI相談ビュー -->
     <section id="view-chat" class="hidden flex flex-col gap-3">
       <!-- 対象レシピ表示バナー（既存レシピの相談・上書きモード） -->
-      <div id="chatTargetBanner" class="hidden bg-indigo-50 border border-indigo-200 rounded-2xl p-3 space-y-1.5">
+      <div id="chatTargetBanner" class="hidden bg-indigo-50 border border-indigo-200 rounded-2xl p-3 space-y-1.5 overflow-hidden">
         <div class="flex items-center justify-between gap-2">
-          <div class="text-xs font-bold text-indigo-800 truncate">
+          <div class="text-xs font-bold text-indigo-800 truncate min-w-0">
             🔄 相談中のレシピ：<span id="chatTargetName"></span>
           </div>
           <button type="button" onclick="clearChatTargetRecipe()" class="text-[11px] font-bold text-indigo-600 bg-white border border-indigo-200 px-2 py-0.5 rounded-lg shrink-0 active:bg-indigo-100">
@@ -226,7 +230,7 @@
 
       <!-- 入力欄 -->
       <div class="bg-white rounded-2xl p-2.5 shadow-sm border border-orange-200 flex items-end gap-2">
-        <textarea id="chatInput" rows="2" placeholder="例：卵焼きの作り方を教えて / 保存して…" class="flex-1 text-sm px-2 py-1 focus:outline-none resize-none"></textarea>
+        <textarea id="chatInput" rows="2" placeholder="例：卵焼きの作り方を教えて / 保存して…" class="flex-1 min-w-0 text-sm px-2 py-1 focus:outline-none resize-none"></textarea>
         <button type="button" id="chatSendBtn" onclick="sendChatMessage()" class="bg-orange-500 text-white text-xs font-bold px-3.5 py-2.5 rounded-xl active:bg-orange-600 shrink-0">
           送信
         </button>
@@ -292,7 +296,7 @@
         <div class="space-y-1.5">
           <div class="text-xs font-bold text-gray-500">手入力で追加</div>
           <div class="flex gap-2">
-            <input id="manualMealInput" type="text" placeholder="例：納豆ごはん、サラダ" class="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400" />
+            <input id="manualMealInput" type="text" placeholder="例：納豆ごはん、サラダ" class="flex-1 min-w-0 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400" />
             <button type="button" onclick="addManualMeal()" class="bg-orange-500 text-white text-sm font-bold px-4 rounded-lg active:bg-orange-600 shrink-0">追加</button>
           </div>
         </div>
@@ -347,7 +351,7 @@
         <h3 id="dayRecipesModalTitle" class="font-bold text-orange-800 text-base">作り方一覧</h3>
         <button type="button" onclick="closeDayRecipesModal()" class="text-orange-700 text-xl font-bold px-2">×</button>
       </div>
-      <div id="dayRecipesContent" class="p-4 overflow-y-auto space-y-4"></div>
+      <div id="dayRecipesContent" class="p-4 overflow-y-auto overflow-x-hidden space-y-4"></div>
     </div>
   </div>
 
@@ -434,7 +438,7 @@
     let editingExtraId = null;
     let selectedRecipeTag = "";
     let selectedSlotTag = "";
-    let chatTargetRecipeId = null; // 既存レシピをAI相談で上書きするための対象ID
+    let chatTargetRecipeId = null;
 
     function loadState() {
       try {
@@ -596,8 +600,8 @@ ${targetRecipe.steps || "未登録"}
         wrap.className = `flex flex-col ${isUser ? "items-end" : "items-start"} gap-1.5`;
         const bubble = document.createElement("div");
         bubble.className = isUser
-          ? "max-w-[85%] bg-orange-500 text-white text-sm rounded-2xl rounded-br-sm px-3.5 py-2.5 whitespace-pre-wrap shadow-sm"
-          : "max-w-[92%] bg-white border border-orange-100 text-gray-800 text-sm rounded-2xl rounded-bl-sm px-3.5 py-2.5 whitespace-pre-wrap shadow-sm";
+          ? "max-w-[85%] bg-orange-500 text-white text-sm rounded-2xl rounded-br-sm px-3.5 py-2.5 whitespace-pre-wrap break-words shadow-sm"
+          : "max-w-[92%] bg-white border border-orange-100 text-gray-800 text-sm rounded-2xl rounded-bl-sm px-3.5 py-2.5 whitespace-pre-wrap break-words shadow-sm";
         bubble.textContent = msg.text;
         wrap.appendChild(bubble);
 
@@ -774,7 +778,6 @@ ${rawText.slice(0, 12000)}`
         btn.textContent = "…";
       }
 
-      // 「上書きして」かつ対象レシピがある場合
       if (wantsOverwrite && chatTargetRecipeId && lastModelIdx !== undefined) {
         const target = state.recipes.find(x => x.id === chatTargetRecipeId);
         if (target) {
@@ -811,7 +814,6 @@ ${rawText.slice(0, 12000)}`
         }
       }
 
-      // 「保存して」の場合
       if (wantsSave && lastModelIdx !== undefined) {
         try {
           const targetMsg = state.chat[lastModelIdx];
@@ -1278,14 +1280,14 @@ ${rawList.join("\n")}`;
           if (items.length === 0) {
             content = `<span class="text-xs text-gray-300 mt-0.5">タップして追加</span>`;
           } else {
-            content = `<div class="flex flex-wrap gap-1.5">`;
+            content = `<div class="flex flex-wrap gap-1.5 min-w-0">`;
             items.forEach(it => {
               if (it.type === "recipe") {
                 const r = state.recipes.find(x => x.id === it.recipeId);
                 const label = r ? `📖 ${r.name}` : "削除されたレシピ";
-                content += `<span class="text-xs bg-orange-50 text-orange-800 border border-orange-200 px-2 py-0.5 rounded-md">${escapeHtml(label)}</span>`;
+                content += `<span class="text-xs bg-orange-50 text-orange-800 border border-orange-200 px-2 py-0.5 rounded-md break-words">${escapeHtml(label)}</span>`;
               } else {
-                content += `<span class="text-xs bg-gray-100 text-gray-700 px-2 py-0.5 rounded-md">${escapeHtml(it.text)}</span>`;
+                content += `<span class="text-xs bg-gray-100 text-gray-700 px-2 py-0.5 rounded-md break-words">${escapeHtml(it.text)}</span>`;
               }
             });
             content += `</div>`;
@@ -1333,22 +1335,22 @@ ${rawList.join("\n")}`;
           if (it.type === "recipe") {
             const r = state.recipes.find(x => x.id === it.recipeId);
             if (r) {
-              itemCard.className = "bg-orange-50/60 border border-orange-100 rounded-xl p-3 space-y-2";
+              itemCard.className = "bg-orange-50/60 border border-orange-100 rounded-xl p-3 space-y-2 overflow-hidden";
               const tagsHtml = (Array.isArray(r.tags) && r.tags.length > 0)
                 ? `<div class="flex flex-wrap gap-1">${r.tags.map(t => `<span class="text-[10px] bg-white text-orange-700 border border-orange-200 px-1.5 py-0.5 rounded-full">#${escapeHtml(t)}</span>`).join("")}</div>`
                 : "";
               itemCard.innerHTML = `
-                <h4 class="font-bold text-gray-800 text-sm">📖 ${escapeHtml(r.name)}</h4>
+                <h4 class="font-bold text-gray-800 text-sm break-words">📖 ${escapeHtml(r.name)}</h4>
                 ${tagsHtml}
-                ${r.ingredients ? `<div class="text-xs text-gray-700 whitespace-pre-wrap"><span class="font-bold text-orange-700">材料：</span>\n${escapeHtml(r.ingredients)}</div>` : ""}
-                ${r.steps ? `<div class="text-xs text-gray-700 whitespace-pre-wrap"><span class="font-bold text-orange-700">手順・メモ：</span>\n${escapeHtml(r.steps)}</div>` : `<div class="text-xs text-gray-400">手順はまだ登録されていません</div>`}
+                ${r.ingredients ? `<div class="text-xs text-gray-700 whitespace-pre-wrap break-words"><span class="font-bold text-orange-700">材料：</span>\n${escapeHtml(r.ingredients)}</div>` : ""}
+                ${r.steps ? `<div class="text-xs text-gray-700 whitespace-pre-wrap break-all"><span class="font-bold text-orange-700">手順・メモ：</span>\n${escapeHtml(r.steps)}</div>` : `<div class="text-xs text-gray-400">手順はまだ登録されていません</div>`}
               `;
             } else {
               itemCard.className = "bg-gray-50 border border-gray-200 rounded-xl p-3 text-xs text-gray-400";
               itemCard.textContent = "削除されたレシピ";
             }
           } else {
-            itemCard.className = "bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs text-gray-700 font-medium";
+            itemCard.className = "bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs text-gray-700 font-medium break-words";
             itemCard.textContent = `・${it.text}`;
           }
           section.appendChild(itemCard);
@@ -1591,13 +1593,13 @@ ${rawList.join("\n")}`;
 
       filtered.forEach(r => {
         const card = document.createElement("div");
-        card.className = "bg-white rounded-2xl p-4 shadow-sm border border-orange-100";
+        card.className = "bg-white rounded-2xl p-4 shadow-sm border border-orange-100 overflow-hidden";
         const tagsHtml = (Array.isArray(r.tags) && r.tags.length > 0)
           ? `<div class="flex flex-wrap gap-1 mt-1.5">${r.tags.map(t => `<span class="text-[10px] bg-orange-50 text-orange-700 border border-orange-200 px-2 py-0.5 rounded-full font-bold">#${escapeHtml(t)}</span>`).join("")}</div>`
           : "";
         card.innerHTML = `
           <div class="flex items-start justify-between gap-2">
-            <h3 class="font-bold text-gray-800 text-sm">${escapeHtml(r.name)}</h3>
+            <h3 class="font-bold text-gray-800 text-sm break-words min-w-0">${escapeHtml(r.name)}</h3>
             <div class="flex items-center gap-2 shrink-0">
               <button type="button" class="text-[11px] text-indigo-600 font-bold bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-md active:bg-indigo-100" onclick="consultRecipeWithAI('${r.id}')">💬 AI相談</button>
               <button type="button" class="text-xs text-orange-600 font-bold" onclick="startEditRecipe('${r.id}')">編集</button>
@@ -1605,8 +1607,8 @@ ${rawList.join("\n")}`;
             </div>
           </div>
           ${tagsHtml}
-          ${r.ingredients ? `<div class="mt-2 text-xs text-gray-600 whitespace-pre-wrap"><span class="font-bold text-orange-600">材料：</span>\n${escapeHtml(r.ingredients)}</div>` : ""}
-          ${r.steps ? `<div class="mt-2 text-xs text-gray-600 whitespace-pre-wrap"><span class="font-bold text-orange-600">手順・メモ：</span>\n${escapeHtml(r.steps)}</div>` : ""}
+          ${r.ingredients ? `<div class="mt-2 text-xs text-gray-600 whitespace-pre-wrap break-words"><span class="font-bold text-orange-600">材料：</span>\n${escapeHtml(r.ingredients)}</div>` : ""}
+          ${r.steps ? `<div class="mt-2 text-xs text-gray-600 whitespace-pre-wrap break-all"><span class="font-bold text-orange-600">手順・メモ：</span>\n${escapeHtml(r.steps)}</div>` : ""}
         `;
         container.appendChild(card);
       });
