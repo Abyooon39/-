@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>1週間のこんだて</title>
+  <!-- iPhone ホーム画面追加（PWA全画面表示）設定 -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="こんだて" />
+  <meta name="theme-color" content="#f97316" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --safe-top: env(safe-area-inset-top);
+      --safe-bottom: env(safe-area-inset-bottom);
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", sans-serif;
+      background-color: #fff7ed;
+      color: #1f2937;
+      padding-top: var(--safe-top);
+      padding-bottom: calc(76px + var(--safe-bottom));
+      -webkit-tap-highlight-color: transparent;
+    }
+    .bottom-nav {
+      padding-bottom: var(--safe-bottom);
+    }
+    .sheet-backdrop {
+      background: rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(2px);
+    }
+    .sheet-panel {
+      max-height: 88vh;
+      padding-bottom: calc(20px + var(--safe-bottom));
+    }
+    textarea, input, select {
+      font-size: 16px !important; /* iOSズーム防止 */
+    }
+  </style>
+</head>
+<body class="min-h-screen">
+
+  <!-- ヘッダー -->
+  <header class="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-orange-100 px-4 py-3 flex items-center justify-between shadow-sm">
+    <h1 class="text-lg font-bold text-orange-600 flex items-center gap-2">
+      <span>🍱</span>
+      <span id="headerTitle">1週間のこんだて</span>
+    </h1>
+    <button id="headerActionBtn" class="hidden bg-orange-500 active:bg-orange-600 text-white text-sm font-semibold px-3.5 py-1.5 rounded-full shadow-sm">
+      ＋ 新規レシピ
+    </button>
+  </header>
+
+  <!-- メインコンテンツ -->
+  <main class="max-w-lg mx-auto px-3 pt-3 pb-4">
+
+    <!-- ===== タブ1: 1週間の献立 ===== -->
+    <section id="view-plan" class="space-y-3"></section>
+
+    <!-- ===== タブ2: レシピ帳 ===== -->
+    <section id="view-recipes" class="hidden space-y-3">
+      <div class="relative">
+        <input id="recipeSearchInput" type="text" placeholder="レシピ名・材料で検索..."
+          class="w-full bg-white border border-orange-200 rounded-xl px-4 py-2.5 pl-9 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400" />
+        <span class="absolute left-3 top-2.5 text-gray-400">🔍</span>
+      </div>
+      <div id="recipesList" class="space-y-2.5"></div>
+    </section>
+
+    <!-- ===== タブ3: 設定 ===== -->
+    <section id="view-settings" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-orange-100 space-y-4">
+        <div>
+          <h2 class="text-base font-bold text-gray-800 flex items-center gap-1.5">
+            <span>⚡</span> Gemini API 設定
+          </h2>
+          <p class="text-xs text-gray-500 mt-1">
+            画像やテキストからレシピを自動抽出するために使います。キーはこの端末のブラウザ内にのみ保存されます。
+          </p>
+        </div>
+
+        <div class="space-y-1.5">
+          <label class="block text-xs font-semibold text-gray-700">APIキー</label>
+          <input id="settingApiKey" type="password" placeholder="AIza..."
+            class="w-full border border-gray-300 rounded-xl px-3 py-2.5 bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-400" />
+        </div>
+
+        <div class="space-y-1.5">
+          <label class="block text-xs font-semibold text-gray-700">使用モデル</label>
+          <select id="settingModelSelect"
+            class="w-full border border-gray-300 rounded-xl px-3 py-2.5 bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-400">
+            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite（推奨・高速）</option>
+            <option value="gemini-4-hydrogen">gemini-4-hydrogen</option>
+            <option value="custom">カスタム（自由入力）</option>
+          </select>
+        </div>
+
+        <div id="customModelWrap" class="hidden space-y-1.5">
+          <label class="block text-xs font-semibold text-gray-700">カスタムモデル名</label>
+          <input id="settingCustomModel" type="text" placeholder="例: gemini-3.5-flash-lite"
+            class="w-full border border-gray-300 rounded-xl px-3 py-2.5 bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-400" />
+        </div>
+
+        <button id="saveSettingsBtn"
+          class="w-full bg-orange-500 active:bg-orange-600 text-white font-bold py-3 rounded-xl shadow-sm transition">
+          設定を保存
+        </button>
+        <p id="settingsStatus" class="text-xs text-center text-green-600 font-semibold hidden">保存しました</p>
+      </div>
+
+      <!-- バックアップ -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-orange-100 space-y-3">
+        <h2 class="text-base font-bold text-gray-800">データ管理・バックアップ</h2>
+        <div class="grid grid-cols-2 gap-2.5">
+          <button id="exportDataBtn"
+            class="bg-orange-50 border border-orange-200 text-orange-700 font-semibold text-sm py-2.5 rounded-xl active:bg-orange-100">
+            JSON書き出し
+          </button>
+          <label class="bg-gray-50 border border-gray-200 text-gray-700 font-semibold text-sm py-2.5 rounded-xl text-center cursor-pointer active:bg-gray-100">
+            JSON読み込み
+            <input id="importDataInput" type="file" accept="application/json" class="hidden" />
+          </label>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 下部ナビゲーション -->
+  <nav class="bottom-nav fixed bottom-0 left-0 right-0 z-20 bg-white/95 backdrop-blur border-t border-orange-100">
+    <div class="max-w-lg mx-auto grid grid-cols-3">
+      <button data-tab="plan" class="nav-btn py-2.5 flex flex-col items-center gap-0.5 text-orange-600 font-bold">
+        <span class="text-xl leading-none">📅</span>
+        <span class="text-[11px]">献立</span>
+      </button>
+      <button data-tab="recipes" class="nav-btn py-2.5 flex flex-col items-center gap-0.5 text-gray-400 font-medium">
+        <span class="text-xl leading-none">📖</span>
+        <span class="text-[11px]">レシピ帳</span>
+      </button>
+      <button data-tab="settings" class="nav-btn py-2.5 flex flex-col items-center gap-0.5 text-gray-400 font-medium">
+        <span class="text-xl leading-none">⚙️</span>
+        <span class="text-[11px]">設定</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ===== モーダル1: 献立スロット編集 ===== -->
+  <div id="slotModal" class="hidden fixed inset-0 z-30 flex items-end justify-center sheet-backdrop">
+    <div class="sheet-panel w-full max-w-lg bg-white rounded-t-3xl flex flex-col overflow-hidden shadow-2xl">
+      <div class="flex items-center justify-between px-5 py-3.5 border-b border-gray-100">
+        <h3 id="slotModalTitle" class="font-bold text-gray-800 text-base">献立を編集</h3>
+        <button id="closeSlotModal" class="text-gray-400 text-2xl leading-none px-1">&times;</button>
+      </div>
+      <div class="p-4 overflow-y-auto space-y-4">
+        <!-- 登録済みリスト -->
+        <div>
+          <p class="text-xs font-semibold text-gray-500 mb-2">登録されている献立</p>
+          <div id="slotCurrentItems" class="space-y-2"></div>
+        </div>
+
+        <!-- 手入力で追加 -->
+        <div class="bg-orange-50/70 rounded-2xl p-3 space-y-2 border border-orange-100">
+          <p class="text-xs font-bold text-orange-700">手入力で追加</p>
+          <div class="flex gap-2">
+            <input id="manualMealInput" type="text" placeholder="例：鮭のムニエル"
+              class="flex-1 bg-white border border-orange-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400" />
+            <button id="addManualMealBtn"
+              class="bg-orange-500 active:bg-orange-600 text-white text-sm font-bold px-4 py-2 rounded-xl whitespace-nowrap">
+              追加
+            </button>
+          </div>
+        </div>
+
+        <!-- レシピ帳から選んで追加 -->
+        <div class="space-y-2">
+          <p class="text-xs font-bold text-gray-700">レシピ帳から選んで追加</p>
+          <input id="slotRecipeFilter" type="text" placeholder="レシピを絞り込み..."
+            class="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400" />
+          <div id="slotRecipePicker" class="space-y-1.5 max-h-56 overflow-y-auto"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== モーダル2: レシピ追加・編集 ===== -->
+  <div id="recipeModal" class="hidden fixed inset-0 z-30 flex items-end justify-center sheet-backdrop">
+    <div class="sheet-panel w-full max-w-lg bg-white rounded-t-3xl flex flex-col overflow-hidden shadow-2xl">
+      <div class="flex items-center justify-between px-5 py-3.5 border-b border-gray-100">
+        <h3 id="recipeModalTitle" class="font-bold text-gray-800 text-base">新規レシピを追加</h3>
+        <button id="closeRecipeModal" class="text-gray-400 text-2xl leading-none px-1">&times;</button>
+      </div>
+      <div class="p-4 overflow-y-auto space-y-4">
+
+        <!-- AI自動入力エリア -->
+        <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <p class="text-xs font-bold text-amber-800 flex items-center gap-1">
+              <span>⚡</span> AIで自動入力
+            </p>
+            <span class="text-[11px] text-amber-600">Gemini API</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <label class="bg-white border border-amber-300 text-amber-800 text-xs font-bold py-2.5 px-2 rounded-xl flex items-center justify-center gap-1.5 cursor-pointer active:bg-amber-100">
+              <span>📷</span> 画像から読み取る
+              <input id="aiImageInput" type="file" accept="image/*" class="hidden" />
+            </label>
+            <button id="toggleAiTextBtn" type="button"
+              class="bg-white border border-amber-300 text-amber-800 text-xs font-bold py-2.5 px-2 rounded-xl flex items-center justify-center gap-1.5 active:bg-amber-100">
+              <span>📝</span> テキストから整理
+            </button>
+          </div>
+
+          <!-- テキスト入力欄 -->
+          <div id="aiTextAreaWrap" class="hidden space-y-2">
+            <textarea id="aiRawText" rows="3" placeholder="レシピサイトの本文やメモを貼り付けてください..."
+              class="w-full bg-white border border-amber-200 rounded-xl p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"></textarea>
+            <button id="runAiTextBtn" type="button"
+              class="w-full bg-amber-500 active:bg-amber-600 text-white text-xs font-bold py-2 rounded-xl">
+              このテキストを整理して入力欄に反映
+            </button>
+          </div>
+
+          <!-- 画像プレビュー -->
+          <div id="aiImagePreviewWrap" class="hidden flex items-center gap-3 bg-white p-2 rounded-xl border border-amber-100">
+            <img id="aiImagePreview" class="w-14 h-14 object-cover rounded-lg border border-gray-200" alt="preview" />
+            <div class="flex-1 min-w-0">
+              <p id="aiImageName" class="text-xs font-semibold text-gray-700 truncate"></p>
+              <p class="text-[11px] text-gray-500">読み取り対象の画像</p>
+            </div>
+            <button id="clearAiImageBtn" type="button" class="text-gray-400 text-lg px-2">&times;</button>
+          </div>
+
+          <div id="aiLoadingMsg" class="hidden text-xs text-amber-700 font-semibold text-center py-1">
+            AIがレシピを解析中です...
+          </div>
+          <div id="aiErrorMsg" class="hidden bg-rose-50 border border-rose-200 text-rose-700 text-xs p-2.5 rounded-xl whitespace-pre-wrap"></div>
+        </div>
+
+        <!-- 入力フォーム -->
+        <div class="space-y-3">
+          <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">レシピ名 *</label>
+            <input id="recipeNameInput" type="text" placeholder="例：鶏むねと野菜の無水スープ"
+              class="w-full border border-gray-300 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-orange-400" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">レシピURL（任意）</label>
+            <input id="recipeUrlInput" type="url" placeholder="https://..."
+              class="w-full border border-gray-300 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-orange-400" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">材料</label>
+            <textarea id="recipeIngredientsInput" rows="4" placeholder="・鶏むね肉 1枚&#10;・しめじ 1パック"
+              class="w-full border border-gray-300 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-orange-400"></textarea>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">作り方・メモ</label>
+            <textarea id="recipeStepsInput" rows="5" placeholder="1. 材料を食べやすい大きさに切る..."
+              class="w-full border border-gray-300 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-orange-400"></textarea>
+          </div>
+        </div>
+
+        <div class="flex gap-2 pt-1">
+          <button id="deleteRecipeBtn" type="button"
+            class="hidden bg-rose-50 border border-rose-200 text-rose-600 font-bold py-3 px-4 rounded-xl text-sm">
+            削除
+          </button>
+          <button id="saveRecipeBtn" type="button"
+            class="flex-1 bg-orange-500 active:bg-orange-600 text-white font-bold py-3 rounded-xl shadow-sm">
+            レシピを保存
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== モーダル3: レシピ詳細確認 ===== -->
+  <div id="detailModal" class="hidden fixed inset-0 z-30 flex items-end justify-center sheet-backdrop">
+    <div class="sheet-panel w-full max-w-lg bg-white rounded-t-3xl flex flex-col overflow-hidden shadow-2xl">
+      <div class="flex items-center justify-between px-5 py-3.5 border-b border-gray-100">
+        <h3 id="detailTitle" class="font-bold text-gray-800 text-base truncate pr-2"></h3>
+        <button id="closeDetailModal" class="text-gray-400 text-2xl leading-none px-1">&times;</button>
+      </div>
+      <div class="p-4 overflow-y-auto space-y-4">
+        <a id="detailUrl" href="#" target="_blank" rel="noopener"
+          class="hidden block bg-orange-50 border border-orange-200 text-orange-700 text-sm font-semibold px-3.5 py-2.5 rounded-xl truncate">
+          🔗 レシピサイトを開く
+        </a>
+        <div>
+          <p class="text-xs font-bold text-gray-500 mb-1">材料</p>
+          <div id="detailIngredients" class="bg-gray-50 rounded-xl p-3 text-sm whitespace-pre-wrap text-gray-800"></div>
+        </div>
+        <div>
+          <p class="text-xs font-bold text-gray-500 mb-1">作り方・メモ</p>
+          <div id="detailSteps" class="bg-gray-50 rounded-xl p-3 text-sm whitespace-pre-wrap text-gray-800"></div>
+        </div>
+        <button id="editFromDetailBtn"
+          class="w-full bg-orange-500 active:bg-orange-600 text-white font-bold py-3 rounded-xl">
+          このレシピを編集する
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DAYS = ["月", "火", "水", "木", "金", "土", "日"];
+    const MEALS = [
+      { key: "breakfast", label: "朝", color: "bg-amber-50 text-amber-700 border-amber-200" },
+      { key: "lunch", label: "昼", color: "bg-emerald-50 text-emerald-700 border-emerald-200" },
+      { key: "dinner", label: "夕", color: "bg-orange-50 text-orange-700 border-orange-200" }
+    ];
+
+    const STORAGE_KEYS = {
+      recipes: "kondate_recipes_v2",
+      plan: "kondate_plan_v2",
+      settings: "kondate_settings_v2"
+    };
+
+    const defaultRecipes = [
+      {
+        id: "r1",
+        name: "鶏むねと舞茸の照り焼き",
+        url: "",
+        ingredients: "・鶏むね肉 1枚\n・舞茸 1パック\n・醤油/みりん/酒 各大さじ1",
+        steps: "1. 鶏むね肉をそぎ切りにして焼く。\n2. 舞茸を加えて炒め、調味料を絡める。"
+      },
+      {
+        id: "r2",
+        name: "小松菜ともやしのナムル",
+        url: "",
+        ingredients: "・小松菜 1袋\n・もやし 1袋\n・ごま油/鶏ガラ/おろしにんにく",
+        steps: "1. レンジで加熱して水気を絞る。\n2. 調味料で和える。"
+      }
+    ];
+
+    let state = {
+      recipes: [],
+      plan: {},
+      settings: { apiKey: "", model: "gemini-3.5-flash-lite", customModel: "" }
+    };
+
+    let activeSlot = null; // { day, mealKey }
+    let editingRecipeId = null;
+    let detailRecipeId = null;
+
+    function loadState() {
+      try {
+        const r = localStorage.getItem(STORAGE_KEYS.recipes);
+        state.recipes = r ? JSON.parse(r) : defaultRecipes;
+        const p = localStorage.getItem(STORAGE_KEYS.plan);
+        state.plan = p ? JSON.parse(p) : {};
+        const s = localStorage.getItem(STORAGE_KEYS.settings);
+        if (s) state.settings = { ...state.settings, ...JSON.parse(s) };
+      } catch (e) {
+        state.recipes = defaultRecipes;
+      }
+    }
+
+    function saveRecipes() {
+      localStorage.setItem(STORAGE_KEYS.recipes, JSON.stringify(state.recipes));
+    }
+    function savePlan() {
+      localStorage.setItem(STORAGE_KEYS.plan, JSON.stringify(state.plan));
+    }
+    function saveSettings() {
+      localStorage.setItem(STORAGE_KEYS.settings, JSON.stringify(state.settings));
+    }
+
+    function getSlotKey(day, mealKey) {
+      return `${day}_${mealKey}`;
+    }
+
+    // ===== タブ切り替え =====
+    const navBtns = document.querySelectorAll(".nav-btn");
+    const headerTitle = document.getElementById("headerTitle");
+    const headerActionBtn = document.getElementById("headerActionBtn");
+
+    function switchTab(tab) {
+      ["plan", "recipes", "settings"].forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle("hidden", t !== tab);
+      });
+      navBtns.forEach(btn => {
+        const active = btn.dataset.tab === tab;
+        btn.classList.toggle("text-orange-600", active);
+        btn.classList.toggle("font-bold", active);
+        btn.classList.toggle("text-gray-400", !active);
+        btn.classList.toggle("font-medium", !active);
+      });
+      if (tab === "plan") {
+        headerTitle.textContent = "1週間のこんだて";
+        headerActionBtn.classList.add("hidden");
+        renderPlan();
+      } else if (tab === "recipes") {
+        headerTitle.textContent = "レシピ帳";
+        headerActionBtn.classList.remove("hidden");
+        renderRecipes();
+      } else {
+        headerTitle.textContent = "設定";
+        headerActionBtn.classList.add("hidden");
+        loadSettingsUI();
+      }
+    }
+
+    navBtns.forEach(btn => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
+    headerActionBtn.addEventListener("click", () => openRecipeModal(null));
+
+    // ===== 献立描画 =====
+    function renderPlan() {
+      const container = document.getElementById("view-plan");
+      container.innerHTML = "";
+      DAYS.forEach(day => {
+        const card = document.createElement("div");
+        card.className = "bg-white rounded-2xl p-3 shadow-sm border border-orange-100";
+        card.innerHTML = `<div class="text-sm font-bold text-gray-800 mb-2 flex items-center gap-2"><span class="w-6 h-6 rounded-full bg-orange-100 text-orange-700 flex items-center justify-center text-xs">${day}</span>${day}曜日</div>`;
+
+        const list = document.createElement("div");
+        list.className = "space-y-1.5";
+
+        MEALS.forEach(meal => {
+          const key = getSlotKey(day, meal.key);
+          const items = state.plan[key] || [];
+          const row = document.createElement("button");
+          row.className = "w-full text-left flex items-start gap-2.5 p-2 rounded-xl border border-gray-100 active:bg-orange-50 transition";
+          row.addEventListener("click", () => openSlotModal(day, meal.key, meal.label));
+
+          const badge = `<span class="text-[11px] font-bold px-2 py-0.5 rounded-lg border ${meal.color} shrink-0 mt-0.5">${meal.label}</span>`;
+          let content = "";
+          if (items.length === 0) {
+            content = `<span class="text-xs text-gray-300 mt-1">タップして献立を追加</span>`;
+          } else {
+            content = `<div class="flex flex-wrap gap-1.5 flex-1">`;
+            items.forEach(it => {
+              if (it.type === "recipe") {
+                const r = state.recipes.find(x => x.id === it.recipeId);
+                const label = r ? r.name : "（削除されたレシピ）";
+                content += `<span class="text-xs bg-orange-50 text-orange-800 border border-orange-200 px-2 py-0.5 rounded-lg font-medium">📖 ${escapeHtml(label)}</span>`;
+              } else {
+                content += `<span class="text-xs bg-gray-100 text-gray-800 px-2 py-0.5 rounded-lg font-medium">${escapeHtml(it.text)}</span>`;
+              }
+            });
+            content += `</div>`;
+          }
+          row.innerHTML = badge + content;
+          list.appendChild(row);
+        });
+
+        card.appendChild(list);
+        container.appendChild(card);
+      });
+    }
+
+    // ===== 献立編集モーダル =====
+    function openSlotModal(day, mealKey, mealLabel) {
+      activeSlot = { day, mealKey };
+      document.getElementById("slotModalTitle").textContent = `${day}曜日（${mealLabel}）の献立`;
+      document.getElementById("manualMealInput").value = "";
