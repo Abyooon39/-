@@ -1099,27 +1099,62 @@ ${buildMenuSummaryForAI()}`);
         };
         saveState();
         renderRecipesView();
+        renderMenuView();
       } catch (err) {
         alert("カロリー計算に失敗しました。");
         if (btnEl) { btnEl.disabled = false; btnEl.textContent = "🔥 カロリー計算"; }
       }
     }
 
-    // ===== 1週間の献立ビュー =====
+    // ===== 1週間の献立ビュー（曜日ごとの合計カロリー・PFC表示つき） =====
     function renderMenuView() {
       const container = document.getElementById("menuDaysContainer");
       if (!container) return;
       container.innerHTML = "";
 
       DAYS.forEach(day => {
+        let dayKcal = 0, dayP = 0, dayF = 0, dayC = 0;
+        let hasNut = false;
+        let uncalculatedCount = 0;
+
+        MEALS.forEach(meal => {
+          const items = state.menu[`${day}_${meal.key}`] || [];
+          items.forEach(it => {
+            if (it.type === "recipe") {
+              const r = state.recipes.find(x => x.id === it.recipeId);
+              if (r && r.nutrition) {
+                dayKcal += Number(r.nutrition.kcal) || 0;
+                dayP += Number(r.nutrition.p) || 0;
+                dayF += Number(r.nutrition.f) || 0;
+                dayC += Number(r.nutrition.c) || 0;
+                hasNut = true;
+              } else if (r) {
+                uncalculatedCount += 1;
+              }
+            }
+          });
+        });
+
+        const dayNutBadge = hasNut
+          ? `<div class="flex flex-wrap items-center gap-1 mt-0.5">
+               <span class="text-[10px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-1.5 py-0.5 rounded-full">
+                 🔥 約${dayKcal}kcal (P${dayP} F${dayF} C${dayC})
+               </span>
+               ${uncalculatedCount > 0 ? `<span class="text-[10px] text-gray-400">※未計算${uncalculatedCount}件</span>` : ""}
+             </div>`
+          : "";
+
         const card = document.createElement("div");
         card.className = "bg-white rounded-2xl shadow-sm border border-orange-100 overflow-hidden";
 
         const header = document.createElement("div");
-        header.className = "bg-orange-50 px-3.5 py-2 border-b border-orange-100 flex items-center justify-between";
+        header.className = "bg-orange-50 px-3.5 py-2 border-b border-orange-100 flex items-center justify-between gap-2";
         header.innerHTML = `
-          <span class="font-bold text-sm text-orange-800">${day}曜日</span>
-          <button type="button" onclick="openDayRecipesModal('${day}')" class="text-[11px] font-bold bg-white text-orange-600 border border-orange-200 px-2.5 py-1 rounded-lg active:bg-orange-100 shadow-sm">
+          <div class="min-w-0">
+            <span class="font-bold text-sm text-orange-800">${day}曜日</span>
+            ${dayNutBadge}
+          </div>
+          <button type="button" onclick="openDayRecipesModal('${day}')" class="text-[11px] font-bold bg-white text-orange-600 border border-orange-200 px-2.5 py-1 rounded-lg active:bg-orange-100 shadow-sm shrink-0">
             📖 作り方一覧
           </button>
         `;
@@ -1679,7 +1714,6 @@ ${rawList.join("\n")}`);
       if (!text) return;
       const apiKey = state.settings?.apiKey?.trim(); if (!apiKey) { alert("APIキーを設定してください。"); return; }
 
-      // チャットの言葉での上書き・保存トリガー
       const wantsOverwrite = /上書き|更新して/.test(text) && !/どう|方法|やり方/.test(text);
       const wantsSave = /(レシピ|これ|それ|この作り方|さっきの)?.*(保存|登録|追加)して/.test(text) && !/どう|方法|やり方/.test(text);
       const lastModelIdx = [...state.chat].map((m, i) => ({ m, i })).reverse().find(x => x.m.role === "model")?.i;
