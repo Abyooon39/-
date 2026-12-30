@@ -201,7 +201,7 @@
       <div class="bg-white rounded-2xl p-3 shadow-sm border border-orange-100 space-y-2">
         <div class="text-xs font-bold text-orange-700">💬 Geminiに献立・料理の相談</div>
         <p class="text-[11px] text-gray-500 leading-snug">
-          登録済みの「1週間の献立」と「レシピ一覧」を踏まえて回答します。
+          回答下のボタン、または「そのレシピを保存して」と送ることで、そのままレシピ帳に登録できます。
         </p>
         <div class="flex flex-wrap gap-1.5">
           <button type="button" onclick="sendQuickChat('今週の献立の栄養バランスや彩りを見て、アドバイスをください。')" class="text-[10px] bg-orange-50 text-orange-700 border border-orange-200 px-2.5 py-1 rounded-full active:bg-orange-100">
@@ -221,7 +221,7 @@
 
       <!-- 入力欄 -->
       <div class="bg-white rounded-2xl p-2.5 shadow-sm border border-orange-200 flex items-end gap-2">
-        <textarea id="chatInput" rows="2" placeholder="例：鶏むね肉ときのこで簡単な副菜を教えて…" class="flex-1 text-sm px-2 py-1 focus:outline-none resize-none"></textarea>
+        <textarea id="chatInput" rows="2" placeholder="例：卵焼きの作り方を教えて / 保存して…" class="flex-1 text-sm px-2 py-1 focus:outline-none resize-none"></textarea>
         <button type="button" id="chatSendBtn" onclick="sendChatMessage()" class="bg-orange-500 text-white text-xs font-bold px-3.5 py-2.5 rounded-xl active:bg-orange-600 shrink-0">
           送信
         </button>
@@ -256,7 +256,7 @@
       <div class="bg-white rounded-2xl p-4 shadow-sm border border-orange-100 space-y-3">
         <h2 class="font-bold text-gray-800 text-sm">💾 バックアップ・復元</h2>
         <p class="text-xs text-gray-500 leading-relaxed">
-          Safariのデータが消えたときに備えて、献立・レシピ・買い物リストをファイルに保存・復元できます（APIキーは含まれません）。
+          Safariのデータが消えたときに備えて、献立・レシピ・買い物リスト・相談履歴をファイルに保存・復元できます（APIキーは含まれません）。
         </p>
         <div class="flex gap-2">
           <button type="button" onclick="exportBackup()" class="flex-1 bg-orange-50 text-orange-700 border border-orange-200 font-bold py-2 rounded-xl text-xs active:bg-orange-100">
@@ -481,7 +481,7 @@
       if (tab === "settings") loadSettingsForm();
     }
 
-    // ===== AI相談チャット =====
+    // ===== AI相談チャット（ハイブリッド保存対応） =====
     function buildAppContextForAI() {
       const menuLines = [];
       DAYS.forEach(day => {
@@ -517,18 +517,104 @@
         container.innerHTML = `<div class="bg-white rounded-2xl border border-dashed border-gray-200 p-6 text-center text-xs text-gray-400">献立の相談やレシピのアイデアなど、<br>なんでも気軽に質問してみてください。</div>`;
         return;
       }
-      state.chat.forEach(msg => {
+      state.chat.forEach((msg, idx) => {
         const isUser = msg.role === "user";
         const wrap = document.createElement("div");
-        wrap.className = `flex ${isUser ? "justify-end" : "justify-start"}`;
+        wrap.className = `flex flex-col ${isUser ? "items-end" : "items-start"} gap-1`;
         const bubble = document.createElement("div");
         bubble.className = isUser
           ? "max-w-[85%] bg-orange-500 text-white text-sm rounded-2xl rounded-br-sm px-3.5 py-2.5 whitespace-pre-wrap shadow-sm"
           : "max-w-[90%] bg-white border border-orange-100 text-gray-800 text-sm rounded-2xl rounded-bl-sm px-3.5 py-2.5 whitespace-pre-wrap shadow-sm";
         bubble.textContent = msg.text;
         wrap.appendChild(bubble);
+
+        if (!isUser && !msg.saved && msg.text.length >= 25) {
+          const saveBtn = document.createElement("button");
+          saveBtn.type = "button";
+          saveBtn.className = "text-[11px] font-bold text-orange-600 bg-orange-50 border border-orange-200 px-2.5 py-1 rounded-full active:bg-orange-100";
+          saveBtn.textContent = "📖 この内容をレシピ帳に保存";
+          saveBtn.onclick = () => saveChatMessageAsRecipe(idx, saveBtn);
+          wrap.appendChild(saveBtn);
+        } else if (!isUser && msg.saved) {
+          const savedLabel = document.createElement("span");
+          savedLabel.className = "text-[10px] text-emerald-600 font-bold px-1";
+          savedLabel.textContent = "✓ レシピ帳に保存済み";
+          wrap.appendChild(savedLabel);
+        }
+
         container.appendChild(wrap);
       });
+    }
+
+    async function extractAndSaveRecipeFromChatText(rawText) {
+      const apiKey = state.settings?.apiKey?.trim();
+      const model = state.settings?.model || "gemini-3.5-flash-lite";
+      const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const res = await fetch(geminiUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{
+            parts: [{
+              text: `以下の文章から料理のレシピを抽出し、次のJSON形式のみで返してください（説明文・マークダウン不要）:
+{"name":"料理名","ingredients":"材料の箇条書き（改行区切り）","steps":"手順の箇条書き（番号付き・改行区切り）","tags":["タグ1","タグ2"]}
+※ tags は最大3つ（例：メイン, 副菜, 汁物, 時短, レンジ, 作り置き 等）。
+
+---
+${rawText.slice(0, 12000)}`
+            }]
+          }]
+        })
+      });
+      const data = await res.json();
+      const outText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+      const jsonMatch = outText.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) throw new Error("JSONの抽出に失敗しました");
+      const parsed = JSON.parse(jsonMatch[0]);
+      if (!parsed.name) throw new Error("料理名が見つかりません");
+
+      const tags = Array.isArray(parsed.tags)
+        ? [...new Set(parsed.tags.map(t => String(t).replace(/^#/, "").trim()).filter(Boolean))].slice(0, 3)
+        : [];
+
+      const newRecipe = {
+        id: "r_" + Date.now(),
+        name: String(parsed.name).trim(),
+        tags,
+        ingredients: String(parsed.ingredients || "").trim(),
+        steps: String(parsed.steps || "").trim()
+      };
+      state.recipes.unshift(newRecipe);
+      saveState();
+      renderRecipesView();
+      return newRecipe;
+    }
+
+    async function saveChatMessageAsRecipe(msgIdx, btnEl) {
+      const msg = state.chat[msgIdx];
+      if (!msg) return;
+      if (!state.settings?.apiKey?.trim()) {
+        alert("先に「設定」タブでGemini APIキーを保存してください。");
+        return;
+      }
+      if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.textContent = "解析・保存中…";
+      }
+      try {
+        const saved = await extractAndSaveRecipeFromChatText(msg.text);
+        msg.saved = true;
+        saveState();
+        renderChatView();
+        alert(`「${saved.name}」をレシピ帳に保存しました！`);
+      } catch (err) {
+        console.error(err);
+        alert("レシピの抽出に失敗しました。レシピの内容が含まれる回答で試してみてください。");
+        if (btnEl) {
+          btnEl.disabled = false;
+          btnEl.textContent = "📖 この内容をレシピ帳に保存";
+        }
+      }
     }
 
     function sendQuickChat(text) {
@@ -549,6 +635,10 @@
         return;
       }
 
+      // 「保存して」「登録して」などの指示なら直前のAI回答を自動保存
+      const wantsSave = /(レシピ|これ|それ|この作り方|さっきの)?.*(保存|登録|追加)して/.test(text) && !/どう|方法|やり方/.test(text);
+      const lastModelIdx = [...state.chat].map((m, i) => ({ m, i })).reverse().find(x => x.m.role === "model")?.i;
+
       state.chat.push({ role: "user", text });
       input.value = "";
       renderChatView();
@@ -557,6 +647,33 @@
       if (btn) {
         btn.disabled = true;
         btn.textContent = "…";
+      }
+
+      if (wantsSave && lastModelIdx !== undefined) {
+        try {
+          const targetMsg = state.chat[lastModelIdx];
+          const saved = await extractAndSaveRecipeFromChatText(targetMsg.text);
+          targetMsg.saved = true;
+          state.chat.push({
+            role: "model",
+            saved: true,
+            text: `「${saved.name}」をレシピ帳に保存しました！\n「📖 レシピ」タブからいつでも確認・編集できます。`
+          });
+          saveState();
+          renderChatView();
+          window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+        } catch (err) {
+          console.error(err);
+          state.chat.push({ role: "model", text: "直前の回答からレシピをうまく抽出できませんでした。レシピの下の「📖 この内容をレシピ帳に保存」ボタンも試してみてください。" });
+          saveState();
+          renderChatView();
+        } finally {
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = "送信";
+          }
+        }
+        return;
       }
 
       try {
@@ -574,7 +691,7 @@
           body: JSON.stringify({
             system_instruction: {
               parts: [{
-                text: `あなたは家庭の献立・料理・買い物をサポートする親切なAIアシスタントです。日本語で分かりやすく、簡潔に答えてください。\n\n以下はユーザーの現在のアプリ内データです。質問に合わせて参考にしてください：\n${contextText}`
+                text: `あなたは家庭の献立・料理・買い物をサポートする親切なAIアシスタントです。日本語で分かりやすく、レシピを教えるときは【料理名】【材料】【手順】を整理して答えてください。\n\n以下はユーザーの現在のアプリ内データです。質問に合わせて参考にしてください：\n${contextText}`
               }]
             },
             contents: historyParts
