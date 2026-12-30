@@ -68,7 +68,7 @@
           </button>
         </div>
         <div id="shopDirtyNotice" class="hidden text-[11px] bg-white/20 rounded-lg px-2.5 py-1 text-white font-bold">
-          ※ 献立が変更されました。「整理する」で最新に更新できます。
+          ※ 献立やレシピが変更されました。「整理する」で最新に更新できます。
         </div>
         <div id="shopAiStatus" class="text-[11px] text-orange-50 empty:hidden"></div>
         <button type="button" id="resetAiShopBtn" onclick="resetAiShoppingList()" class="hidden text-[11px] underline text-orange-100">
@@ -198,22 +198,27 @@
 
     <!-- ④ AI相談ビュー -->
     <section id="view-chat" class="hidden flex flex-col gap-3">
-      <div class="bg-white rounded-2xl p-3 shadow-sm border border-orange-100 space-y-2">
-        <div class="text-xs font-bold text-orange-700">💬 Geminiに献立・料理の相談</div>
-        <p class="text-[11px] text-gray-500 leading-snug">
-          回答下のボタン、または「そのレシピを保存して」と送ることで、そのままレシピ帳に登録できます。
-        </p>
-        <div class="flex flex-wrap gap-1.5">
-          <button type="button" onclick="sendQuickChat('今週の献立の栄養バランスや彩りを見て、アドバイスをください。')" class="text-[10px] bg-orange-50 text-orange-700 border border-orange-200 px-2.5 py-1 rounded-full active:bg-orange-100">
-            今週のバランス診断
-          </button>
-          <button type="button" onclick="sendQuickChat('登録済みレシピの中から、今日の夜に合う時短メニューの組み合わせを提案してください。')" class="text-[10px] bg-orange-50 text-orange-700 border border-orange-200 px-2.5 py-1 rounded-full active:bg-orange-100">
-            今夜の提案
-          </button>
-          <button type="button" onclick="sendQuickChat('今週の献立で使いきれず余りそうな食材と、その活用アイデアを教えてください。')" class="text-[10px] bg-orange-50 text-orange-700 border border-orange-200 px-2.5 py-1 rounded-full active:bg-orange-100">
-            余り食材の活用
+      <!-- 対象レシピ表示バナー（既存レシピの相談・上書きモード） -->
+      <div id="chatTargetBanner" class="hidden bg-indigo-50 border border-indigo-200 rounded-2xl p-3 space-y-1.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="text-xs font-bold text-indigo-800 truncate">
+            🔄 相談中のレシピ：<span id="chatTargetName"></span>
+          </div>
+          <button type="button" onclick="clearChatTargetRecipe()" class="text-[11px] font-bold text-indigo-600 bg-white border border-indigo-200 px-2 py-0.5 rounded-lg shrink-0 active:bg-indigo-100">
+            解除
           </button>
         </div>
+        <p class="text-[11px] text-indigo-700 leading-snug">
+          回答下の「🔄 元のレシピを上書き」か「上書きして」と送ると、このレシピをそのまま更新します。
+        </p>
+      </div>
+
+      <div class="bg-white rounded-2xl p-3 shadow-sm border border-orange-100 space-y-2">
+        <div class="text-xs font-bold text-orange-700">💬 Geminiに献立・料理の相談</div>
+        <p id="chatHelperText" class="text-[11px] text-gray-500 leading-snug">
+          回答下のボタン、または「そのレシピを保存して」と送ることで、そのままレシピ帳に登録できます。
+        </p>
+        <div id="chatQuickButtons" class="flex flex-wrap gap-1.5"></div>
       </div>
 
       <!-- チャットログ -->
@@ -429,6 +434,7 @@
     let editingExtraId = null;
     let selectedRecipeTag = "";
     let selectedSlotTag = "";
+    let chatTargetRecipeId = null; // 既存レシピをAI相談で上書きするための対象ID
 
     function loadState() {
       try {
@@ -481,8 +487,41 @@
       if (tab === "settings") loadSettingsForm();
     }
 
-    // ===== AI相談チャット（ハイブリッド保存対応） =====
+    // ===== AI相談チャット（既存レシピの上書き＆新規保存対応） =====
+    function consultRecipeWithAI(recipeId) {
+      const r = state.recipes.find(x => x.id === recipeId);
+      if (!r) return;
+      chatTargetRecipeId = recipeId;
+      switchTab("chat");
+      const input = document.getElementById("chatInput");
+      if (input) {
+        input.placeholder = `「${r.name}」へのアレンジ相談（例：4人分にして）…`;
+        input.focus();
+      }
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function clearChatTargetRecipe() {
+      chatTargetRecipeId = null;
+      const input = document.getElementById("chatInput");
+      if (input) input.placeholder = "例：卵焼きの作り方を教えて / 保存して…";
+      renderChatView();
+    }
+
     function buildAppContextForAI() {
+      const targetRecipe = chatTargetRecipeId ? state.recipes.find(x => x.id === chatTargetRecipeId) : null;
+      let targetSection = "";
+      if (targetRecipe) {
+        targetSection = `【★現在ユーザーが相談・アレンジ中の対象レシピ】
+料理名：${targetRecipe.name}
+タグ：${Array.isArray(targetRecipe.tags) ? targetRecipe.tags.join(", ") : ""}
+材料：
+${targetRecipe.ingredients || "未登録"}
+手順・メモ：
+${targetRecipe.steps || "未登録"}
+※ このレシピのアレンジや分量変更を聞かれたときは、変更後の【料理名】【材料】【手順】をすべて含めて分かりやすく回答してください。\n\n`;
+      }
+
       const menuLines = [];
       DAYS.forEach(day => {
         const dayParts = [];
@@ -506,39 +545,87 @@
         return `・${r.name}${tagStr}`;
       });
 
-      return `【現在の1週間の献立】\n${menuLines.length ? menuLines.join("\n") : "未登録"}\n\n【登録済みレシピ一覧】\n${recipeLines.length ? recipeLines.join("\n") : "未登録"}`;
+      return `${targetSection}【現在の1週間の献立】\n${menuLines.length ? menuLines.join("\n") : "未登録"}\n\n【登録済みレシピ一覧】\n${recipeLines.length ? recipeLines.join("\n") : "未登録"}`;
     }
 
     function renderChatView() {
+      const banner = document.getElementById("chatTargetBanner");
+      const targetNameEl = document.getElementById("chatTargetName");
+      const quickEl = document.getElementById("chatQuickButtons");
+      const helperEl = document.getElementById("chatHelperText");
       const container = document.getElementById("chatMessagesContainer");
       if (!container) return;
+
+      const targetRecipe = chatTargetRecipeId ? state.recipes.find(x => x.id === chatTargetRecipeId) : null;
+      if (chatTargetRecipeId && !targetRecipe) {
+        chatTargetRecipeId = null;
+      }
+
+      if (targetRecipe) {
+        banner?.classList.remove("hidden");
+        if (targetNameEl) targetNameEl.textContent = targetRecipe.name;
+        if (helperEl) helperEl.textContent = `「${targetRecipe.name}」の分量変更や時短アレンジなどを相談できます。`;
+        if (quickEl) {
+          quickEl.innerHTML = `
+            <button type="button" onclick="sendQuickChat('このレシピを4人分の分量に書き換えて、材料と手順を出してください。')" class="text-[10px] bg-indigo-50 text-indigo-700 border border-indigo-200 px-2.5 py-1 rounded-full active:bg-indigo-100">4人分にする</button>
+            <button type="button" onclick="sendQuickChat('このレシピを電子レンジだけで作れる時短バージョンにアレンジして、材料と手順を出してください。')" class="text-[10px] bg-indigo-50 text-indigo-700 border border-indigo-200 px-2.5 py-1 rounded-full active:bg-indigo-100">レンジ時短化</button>
+            <button type="button" onclick="sendQuickChat('このレシピを低脂質・高たんぱくにアレンジして、材料と手順を出してください。')" class="text-[10px] bg-indigo-50 text-indigo-700 border border-indigo-200 px-2.5 py-1 rounded-full active:bg-indigo-100">低脂質・高たんぱく</button>
+          `;
+        }
+      } else {
+        banner?.classList.add("hidden");
+        if (helperEl) helperEl.textContent = "回答下のボタン、または「そのレシピを保存して」と送ることで、そのままレシピ帳に登録できます。";
+        if (quickEl) {
+          quickEl.innerHTML = `
+            <button type="button" onclick="sendQuickChat('今週の献立の栄養バランスや彩りを見て、アドバイスをください。')" class="text-[10px] bg-orange-50 text-orange-700 border border-orange-200 px-2.5 py-1 rounded-full active:bg-orange-100">今週のバランス診断</button>
+            <button type="button" onclick="sendQuickChat('登録済みレシピの中から、今日の夜に合う時短メニューの組み合わせを提案してください。')" class="text-[10px] bg-orange-50 text-orange-700 border border-orange-200 px-2.5 py-1 rounded-full active:bg-orange-100">今夜の提案</button>
+            <button type="button" onclick="sendQuickChat('今週の献立で使いきれず余りそうな食材と、その活用アイデアを教えてください。')" class="text-[10px] bg-orange-50 text-orange-700 border border-orange-200 px-2.5 py-1 rounded-full active:bg-orange-100">余り食材の活用</button>
+          `;
+        }
+      }
+
       container.innerHTML = "";
       if (state.chat.length === 0) {
         container.innerHTML = `<div class="bg-white rounded-2xl border border-dashed border-gray-200 p-6 text-center text-xs text-gray-400">献立の相談やレシピのアイデアなど、<br>なんでも気軽に質問してみてください。</div>`;
         return;
       }
+
       state.chat.forEach((msg, idx) => {
         const isUser = msg.role === "user";
         const wrap = document.createElement("div");
-        wrap.className = `flex flex-col ${isUser ? "items-end" : "items-start"} gap-1`;
+        wrap.className = `flex flex-col ${isUser ? "items-end" : "items-start"} gap-1.5`;
         const bubble = document.createElement("div");
         bubble.className = isUser
           ? "max-w-[85%] bg-orange-500 text-white text-sm rounded-2xl rounded-br-sm px-3.5 py-2.5 whitespace-pre-wrap shadow-sm"
-          : "max-w-[90%] bg-white border border-orange-100 text-gray-800 text-sm rounded-2xl rounded-bl-sm px-3.5 py-2.5 whitespace-pre-wrap shadow-sm";
+          : "max-w-[92%] bg-white border border-orange-100 text-gray-800 text-sm rounded-2xl rounded-bl-sm px-3.5 py-2.5 whitespace-pre-wrap shadow-sm";
         bubble.textContent = msg.text;
         wrap.appendChild(bubble);
 
         if (!isUser && !msg.saved && msg.text.length >= 25) {
+          const btnRow = document.createElement("div");
+          btnRow.className = "flex flex-wrap gap-1.5";
+
+          if (targetRecipe) {
+            const overwriteBtn = document.createElement("button");
+            overwriteBtn.type = "button";
+            overwriteBtn.className = "text-[11px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-1 rounded-full active:bg-indigo-100";
+            overwriteBtn.textContent = "🔄 元のレシピを上書き";
+            overwriteBtn.onclick = () => overwriteRecipeFromChat(idx, targetRecipe.id, overwriteBtn);
+            btnRow.appendChild(overwriteBtn);
+          }
+
           const saveBtn = document.createElement("button");
           saveBtn.type = "button";
           saveBtn.className = "text-[11px] font-bold text-orange-600 bg-orange-50 border border-orange-200 px-2.5 py-1 rounded-full active:bg-orange-100";
-          saveBtn.textContent = "📖 この内容をレシピ帳に保存";
+          saveBtn.textContent = targetRecipe ? "📖 新規として保存" : "📖 この内容をレシピ帳に保存";
           saveBtn.onclick = () => saveChatMessageAsRecipe(idx, saveBtn);
-          wrap.appendChild(saveBtn);
+          btnRow.appendChild(saveBtn);
+
+          wrap.appendChild(btnRow);
         } else if (!isUser && msg.saved) {
           const savedLabel = document.createElement("span");
           savedLabel.className = "text-[10px] text-emerald-600 font-bold px-1";
-          savedLabel.textContent = "✓ レシピ帳に保存済み";
+          savedLabel.textContent = msg.savedMode === "overwrite" ? "✓ 元のレシピを上書き済み" : "✓ レシピ帳に保存済み";
           wrap.appendChild(savedLabel);
         }
 
@@ -546,7 +633,7 @@
       });
     }
 
-    async function extractAndSaveRecipeFromChatText(rawText) {
+    async function extractRecipeJsonFromChatText(rawText) {
       const apiKey = state.settings?.apiKey?.trim();
       const model = state.settings?.model || "gemini-3.5-flash-lite";
       const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
@@ -577,17 +664,51 @@ ${rawText.slice(0, 12000)}`
         ? [...new Set(parsed.tags.map(t => String(t).replace(/^#/, "").trim()).filter(Boolean))].slice(0, 3)
         : [];
 
-      const newRecipe = {
-        id: "r_" + Date.now(),
+      return {
         name: String(parsed.name).trim(),
         tags,
         ingredients: String(parsed.ingredients || "").trim(),
         steps: String(parsed.steps || "").trim()
       };
-      state.recipes.unshift(newRecipe);
-      saveState();
-      renderRecipesView();
-      return newRecipe;
+    }
+
+    async function overwriteRecipeFromChat(msgIdx, recipeId, btnEl) {
+      const msg = state.chat[msgIdx];
+      const target = state.recipes.find(x => x.id === recipeId);
+      if (!msg || !target) return;
+      if (!state.settings?.apiKey?.trim()) {
+        alert("先に「設定」タブでGemini APIキーを保存してください。");
+        return;
+      }
+      if (!confirm(`「${target.name}」をこの内容で上書きしますか？`)) return;
+
+      if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.textContent = "上書き中…";
+      }
+      try {
+        const parsed = await extractRecipeJsonFromChatText(msg.text);
+        target.name = parsed.name || target.name;
+        target.ingredients = parsed.ingredients || target.ingredients;
+        target.steps = parsed.steps || target.steps;
+        if (parsed.tags.length > 0) target.tags = parsed.tags;
+        if (state.shopping.aiList) state.shopping.aiDirty = true;
+
+        msg.saved = true;
+        msg.savedMode = "overwrite";
+        saveState();
+        renderRecipesView();
+        renderMenuView();
+        renderChatView();
+        alert(`「${target.name}」を上書きしました！`);
+      } catch (err) {
+        console.error(err);
+        alert("レシピの抽出・上書きに失敗しました。");
+        if (btnEl) {
+          btnEl.disabled = false;
+          btnEl.textContent = "🔄 元のレシピを上書き";
+        }
+      }
     }
 
     async function saveChatMessageAsRecipe(msgIdx, btnEl) {
@@ -602,11 +723,15 @@ ${rawText.slice(0, 12000)}`
         btnEl.textContent = "解析・保存中…";
       }
       try {
-        const saved = await extractAndSaveRecipeFromChatText(msg.text);
+        const parsed = await extractRecipeJsonFromChatText(msg.text);
+        const newRecipe = { id: "r_" + Date.now(), ...parsed };
+        state.recipes.unshift(newRecipe);
         msg.saved = true;
+        msg.savedMode = "new";
         saveState();
+        renderRecipesView();
         renderChatView();
-        alert(`「${saved.name}」をレシピ帳に保存しました！`);
+        alert(`「${newRecipe.name}」を新規レシピとして保存しました！`);
       } catch (err) {
         console.error(err);
         alert("レシピの抽出に失敗しました。レシピの内容が含まれる回答で試してみてください。");
@@ -635,7 +760,7 @@ ${rawText.slice(0, 12000)}`
         return;
       }
 
-      // 「保存して」「登録して」などの指示なら直前のAI回答を自動保存
+      const wantsOverwrite = /上書き|更新して/.test(text) && !/どう|方法|やり方/.test(text);
       const wantsSave = /(レシピ|これ|それ|この作り方|さっきの)?.*(保存|登録|追加)して/.test(text) && !/どう|方法|やり方/.test(text);
       const lastModelIdx = [...state.chat].map((m, i) => ({ m, i })).reverse().find(x => x.m.role === "model")?.i;
 
@@ -649,29 +774,69 @@ ${rawText.slice(0, 12000)}`
         btn.textContent = "…";
       }
 
+      // 「上書きして」かつ対象レシピがある場合
+      if (wantsOverwrite && chatTargetRecipeId && lastModelIdx !== undefined) {
+        const target = state.recipes.find(x => x.id === chatTargetRecipeId);
+        if (target) {
+          try {
+            const targetMsg = state.chat[lastModelIdx];
+            const parsed = await extractRecipeJsonFromChatText(targetMsg.text);
+            target.name = parsed.name || target.name;
+            target.ingredients = parsed.ingredients || target.ingredients;
+            target.steps = parsed.steps || target.steps;
+            if (parsed.tags.length > 0) target.tags = parsed.tags;
+            if (state.shopping.aiList) state.shopping.aiDirty = true;
+            targetMsg.saved = true;
+            targetMsg.savedMode = "overwrite";
+            state.chat.push({
+              role: "model",
+              saved: true,
+              savedMode: "overwrite",
+              text: `「${target.name}」を上書き更新しました！献立に入っている分も自動で最新になっています。`
+            });
+            saveState();
+            renderRecipesView();
+            renderMenuView();
+            renderChatView();
+            window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+          } catch (err) {
+            console.error(err);
+            state.chat.push({ role: "model", text: "直前の回答からレシピをうまく抽出できませんでした。回答下の「🔄 元のレシピを上書き」ボタンも試してみてください。" });
+            saveState();
+            renderChatView();
+          } finally {
+            if (btn) { btn.disabled = false; btn.textContent = "送信"; }
+          }
+          return;
+        }
+      }
+
+      // 「保存して」の場合
       if (wantsSave && lastModelIdx !== undefined) {
         try {
           const targetMsg = state.chat[lastModelIdx];
-          const saved = await extractAndSaveRecipeFromChatText(targetMsg.text);
+          const parsed = await extractRecipeJsonFromChatText(targetMsg.text);
+          const newRecipe = { id: "r_" + Date.now(), ...parsed };
+          state.recipes.unshift(newRecipe);
           targetMsg.saved = true;
+          targetMsg.savedMode = "new";
           state.chat.push({
             role: "model",
             saved: true,
-            text: `「${saved.name}」をレシピ帳に保存しました！\n「📖 レシピ」タブからいつでも確認・編集できます。`
+            savedMode: "new",
+            text: `「${newRecipe.name}」をレシピ帳に新規保存しました！\n「📖 レシピ」タブからいつでも確認・編集できます。`
           });
           saveState();
+          renderRecipesView();
           renderChatView();
           window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
         } catch (err) {
           console.error(err);
-          state.chat.push({ role: "model", text: "直前の回答からレシピをうまく抽出できませんでした。レシピの下の「📖 この内容をレシピ帳に保存」ボタンも試してみてください。" });
+          state.chat.push({ role: "model", text: "直前の回答からレシピをうまく抽出できませんでした。回答下の保存ボタンも試してみてください。" });
           saveState();
           renderChatView();
         } finally {
-          if (btn) {
-            btn.disabled = false;
-            btn.textContent = "送信";
-          }
+          if (btn) { btn.disabled = false; btn.textContent = "送信"; }
         }
         return;
       }
@@ -1335,7 +1500,7 @@ ${rawList.join("\n")}`;
       renderMenuView();
     }
 
-    // ===== レシピ帳 + タグ + 編集 + 検索 =====
+    // ===== レシピ帳 + タグ + 編集 + AI相談 + 検索 =====
     function parseTagsInput(raw) {
       return [...new Set(
         String(raw || "")
@@ -1434,6 +1599,7 @@ ${rawList.join("\n")}`;
           <div class="flex items-start justify-between gap-2">
             <h3 class="font-bold text-gray-800 text-sm">${escapeHtml(r.name)}</h3>
             <div class="flex items-center gap-2 shrink-0">
+              <button type="button" class="text-[11px] text-indigo-600 font-bold bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-md active:bg-indigo-100" onclick="consultRecipeWithAI('${r.id}')">💬 AI相談</button>
               <button type="button" class="text-xs text-orange-600 font-bold" onclick="startEditRecipe('${r.id}')">編集</button>
               <button type="button" class="text-xs text-red-500 font-bold" onclick="deleteRecipe('${r.id}')">削除</button>
             </div>
@@ -1518,6 +1684,7 @@ ${rawList.join("\n")}`;
       if (!confirm("このレシピを削除しますか？")) return;
       state.recipes = state.recipes.filter(r => r.id !== id);
       if (editingRecipeId === id) cancelEditRecipe();
+      if (chatTargetRecipeId === id) chatTargetRecipeId = null;
       if (state.shopping.aiList) state.shopping.aiDirty = true;
       saveState();
       renderRecipesView();
@@ -1633,131 +1800,3 @@ ${rawList.join("\n")}`;
       if (!file) return;
       const apiKey = state.settings?.apiKey?.trim();
       if (!apiKey) {
-        alert("先に「設定」タブでGemini APIキーを保存してください。");
-        event.target.value = "";
-        return;
-      }
-      const model = state.settings?.model || "gemini-3.5-flash-lite";
-      const statusEl = document.getElementById("aiStatus");
-      if (statusEl) statusEl.textContent = "AIでレシピを読み取り中…";
-
-      try {
-        const base64 = await new Promise((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(reader.result.split(",")[1]);
-          reader.onerror = reject;
-          reader.readAsDataURL(file);
-        });
-
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
-        const res = await fetch(url, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{
-              parts: [
-                { text: 'この画像から料理のレシピを抽出し、次のJSON形式のみで返してください: {"name":"料理名","ingredients":"材料の箇条書き","steps":"手順の箇条書き"}' },
-                { inline_data: { mime_type: file.type || "image/jpeg", data: base64 } }
-              ]
-            }]
-          })
-        });
-        const data = await res.json();
-        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-        const jsonMatch = rawText.match(/\{[\s\S]*\}/);
-        if (!jsonMatch) throw new Error("JSONの抽出に失敗しました");
-        const parsed = JSON.parse(jsonMatch[0]);
-        document.getElementById("recipeNameInput").value = parsed.name || "";
-        document.getElementById("recipeIngredientsInput").value = parsed.ingredients || "";
-        document.getElementById("recipeStepsInput").value = parsed.steps || "";
-        if (statusEl) statusEl.textContent = "読み取り完了！内容を確認して保存してください。";
-      } catch (err) {
-        console.error(err);
-        if (statusEl) statusEl.textContent = "読み取りに失敗しました。APIキーやモデル名を確認してください。";
-      } finally {
-        event.target.value = "";
-      }
-    }
-
-    // ===== 設定・バックアップ =====
-    function loadSettingsForm() {
-      const keyInput = document.getElementById("apiKeyInput");
-      const modelInput = document.getElementById("modelSelect");
-      if (keyInput) keyInput.value = state.settings?.apiKey || "";
-      if (modelInput) modelInput.value = state.settings?.model || "gemini-3.5-flash-lite";
-    }
-
-    function saveSettings() {
-      const apiKey = document.getElementById("apiKeyInput").value.trim();
-      const model = document.getElementById("modelSelect").value;
-      state.settings = { apiKey, model };
-      saveState();
-      alert("設定を保存しました！");
-    }
-
-    function exportBackup() {
-      const payload = {
-        exportedAt: new Date().toISOString(),
-        menu: state.menu,
-        recipes: state.recipes,
-        shopping: state.shopping,
-        chat: state.chat
-      };
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `kondate-backup-${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-    }
-
-    function importBackup(event) {
-      const file = event.target.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        try {
-          const parsed = JSON.parse(reader.result);
-          if (parsed.menu) state.menu = parsed.menu;
-          if (Array.isArray(parsed.recipes)) state.recipes = parsed.recipes;
-          if (parsed.shopping) {
-            state.shopping = {
-              checks: parsed.shopping.checks || {},
-              extras: Array.isArray(parsed.shopping.extras) ? parsed.shopping.extras : [],
-              aiList: Array.isArray(parsed.shopping.aiList) ? parsed.shopping.aiList : null,
-              aiDirty: !!parsed.shopping.aiDirty
-            };
-          }
-          if (Array.isArray(parsed.chat)) state.chat = parsed.chat;
-          saveState();
-          renderMenuView();
-          renderShoppingView();
-          renderRecipesView();
-          renderChatView();
-          alert("バックアップから復元しました！");
-        } catch (err) {
-          alert("ファイルの読み込みに失敗しました。");
-        } finally {
-          event.target.value = "";
-        }
-      };
-      reader.readAsText(file);
-    }
-
-    function escapeHtml(str) {
-      return String(str).replace(/[&<>"']/g, s => ({
-        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-      }[s]));
-    }
-
-    document.addEventListener("DOMContentLoaded", () => {
-      loadState();
-      loadSettingsForm();
-      renderMenuView();
-      renderRecipesView();
-      switchTab("menu");
-    });
-  </script>
-</body>
-</html>
