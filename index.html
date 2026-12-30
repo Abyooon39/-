@@ -54,16 +54,31 @@
           <span>＋</span><span>新規レシピ登録</span>
         </h2>
 
-        <!-- AIスクショ読み取り -->
-        <div class="bg-orange-50 border border-orange-200 rounded-xl p-3 space-y-2">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-bold text-orange-700">📸 スクショからAI自動入力</span>
+        <!-- AI取り込み（URL / スクショ） -->
+        <div class="bg-orange-50 border border-orange-200 rounded-xl p-3 space-y-3">
+          <!-- URLから取り込み -->
+          <div class="space-y-1.5">
+            <span class="block text-xs font-bold text-orange-700">🔗 URLからAI自動入力</span>
+            <div class="flex gap-2">
+              <input id="recipeUrlInput" type="url" placeholder="https://..." class="flex-1 bg-white border border-orange-200 rounded-lg px-2.5 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-orange-400" />
+              <button type="button" onclick="extractRecipeFromUrl()" class="bg-orange-500 text-white text-xs font-bold px-3 rounded-lg active:bg-orange-600 shrink-0">
+                取得
+              </button>
+            </div>
           </div>
-          <label class="block w-full text-center bg-orange-500 text-white text-xs font-bold py-2.5 rounded-lg cursor-pointer active:bg-orange-600">
-            画像を選んで読み取る
-            <input type="file" accept="image/*" class="hidden" onchange="extractRecipeFromImage(event)" />
-          </label>
-          <p id="aiStatus" class="text-[11px] text-orange-700"></p>
+
+          <div class="border-t border-orange-200/70"></div>
+
+          <!-- スクショから取り込み -->
+          <div class="space-y-1.5">
+            <span class="block text-xs font-bold text-orange-700">📸 スクショからAI自動入力</span>
+            <label class="block w-full text-center bg-white text-orange-600 border border-orange-300 text-xs font-bold py-2 rounded-lg cursor-pointer active:bg-orange-100">
+              画像を選んで読み取る
+              <input type="file" accept="image/*" class="hidden" onchange="extractRecipeFromImage(event)" />
+            </label>
+          </div>
+
+          <p id="aiStatus" class="text-[11px] text-orange-700 leading-snug"></p>
         </div>
 
         <div class="space-y-2.5">
@@ -104,7 +119,7 @@
       <div class="bg-white rounded-2xl p-4 shadow-sm border border-orange-100 space-y-3">
         <h2 class="font-bold text-gray-800 text-sm">🤖 Gemini API 設定</h2>
         <p class="text-xs text-gray-500 leading-relaxed">
-          スクショからレシピを自動抽出する機能を使うための設定です。キーはこのiPhoneのブラウザ内（LocalStorage）にのみ保存されます。
+          URL・スクショからレシピを自動抽出する機能を使うための設定です。キーはこのiPhoneのブラウザ内（LocalStorage）にのみ保存されます。
         </p>
         <div>
           <label class="block text-xs font-bold text-gray-600 mb-1">Gemini APIキー</label>
@@ -121,6 +136,23 @@
         <button type="button" onclick="saveSettings()" class="w-full bg-orange-500 text-white font-bold py-2.5 rounded-xl text-sm active:bg-orange-600">
           設定を保存
         </button>
+      </div>
+
+      <!-- バックアップ -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-orange-100 space-y-3">
+        <h2 class="font-bold text-gray-800 text-sm">💾 バックアップ・復元</h2>
+        <p class="text-xs text-gray-500 leading-relaxed">
+          Safariのデータが消えたときに備えて、献立とレシピをファイルに保存・復元できます（APIキーは含まれません）。
+        </p>
+        <div class="flex gap-2">
+          <button type="button" onclick="exportBackup()" class="flex-1 bg-orange-50 text-orange-700 border border-orange-200 font-bold py-2 rounded-xl text-xs active:bg-orange-100">
+            書き出し（保存）
+          </button>
+          <label class="flex-1 text-center bg-gray-50 text-gray-700 border border-gray-200 font-bold py-2 rounded-xl text-xs cursor-pointer active:bg-gray-100">
+            読み込み（復元）
+            <input type="file" accept=".json,application/json" class="hidden" onchange="importBackup(event)" />
+          </label>
+        </div>
       </div>
     </section>
 
@@ -534,6 +566,8 @@
       nameEl.value = "";
       ingEl.value = "";
       stepsEl.value = "";
+      const urlEl = document.getElementById("recipeUrlInput");
+      if (urlEl) urlEl.value = "";
       saveState();
       renderRecipesView();
       alert("レシピを保存しました！");
@@ -545,6 +579,63 @@
       saveState();
       renderRecipesView();
       renderMenuView();
+    }
+
+    // ===== AI URL解析 =====
+    async function extractRecipeFromUrl() {
+      const urlEl = document.getElementById("recipeUrlInput");
+      const targetUrl = (urlEl?.value || "").trim();
+      const statusEl = document.getElementById("aiStatus");
+
+      if (!targetUrl || !/^https?:\/\//i.test(targetUrl)) {
+        alert("http:// または https:// から始まる有効なURLを入力してください。");
+        return;
+      }
+      const apiKey = state.settings?.apiKey?.trim();
+      if (!apiKey) {
+        alert("先に「設定」タブでGemini APIキーを保存してください。");
+        return;
+      }
+
+      const model = state.settings?.model || "gemini-3.5-flash-lite";
+      if (statusEl) statusEl.textContent = "URLからレシピページを取得中…";
+
+      try {
+        // ブラウザのCORS制限を回避するため、テキスト抽出プロキシ経由で取得
+        const readerUrl = `https://r.jina.ai/${targetUrl}`;
+        const pageRes = await fetch(readerUrl);
+        if (!pageRes.ok) throw new Error("ページの取得に失敗しました");
+        const pageText = (await pageRes.text()).slice(0, 12000);
+
+        if (statusEl) statusEl.textContent = "AIで材料・手順を整理中…";
+        const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const res = await fetch(geminiUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{
+              parts: [{
+                text: `以下のレシピページのテキストから料理の情報を抽出し、次のJSON形式のみで返してください: {"name":"料理名","ingredients":"材料の箇条書き（改行区切り）","steps":"手順の箇条書き（番号付き・改行区切り）"}\n\n---\n${pageText}`
+              }]
+            }]
+          })
+        });
+        const data = await res.json();
+        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+        const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+        if (!jsonMatch) throw new Error("JSONの抽出に失敗しました");
+        const parsed = JSON.parse(jsonMatch[0]);
+
+        document.getElementById("recipeNameInput").value = parsed.name || "";
+        document.getElementById("recipeIngredientsInput").value = parsed.ingredients || "";
+        const stepsText = parsed.steps ? `${parsed.steps}\n\n元URL: ${targetUrl}` : `元URL: ${targetUrl}`;
+        document.getElementById("recipeStepsInput").value = stepsText;
+
+        if (statusEl) statusEl.textContent = "URLから取り込み完了！内容を確認して「レシピを保存する」を押してください。";
+      } catch (err) {
+        console.error(err);
+        if (statusEl) statusEl.textContent = "URLからの自動取得に失敗しました。サイト側で制限されている可能性があるため、スクショ読み取りをお試しください。";
+      }
     }
 
     // ===== AIスクショ解析 =====
@@ -599,7 +690,7 @@
       }
     }
 
-    // ===== 設定 =====
+    // ===== 設定・バックアップ =====
     function loadSettingsForm() {
       const keyInput = document.getElementById("apiKeyInput");
       const modelInput = document.getElementById("modelSelect");
@@ -613,6 +704,43 @@
       state.settings = { apiKey, model };
       saveState();
       alert("設定を保存しました！");
+    }
+
+    function exportBackup() {
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        menu: state.menu,
+        recipes: state.recipes
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `kondate-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importBackup(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (parsed.menu) state.menu = parsed.menu;
+          if (Array.isArray(parsed.recipes)) state.recipes = parsed.recipes;
+          saveState();
+          renderMenuView();
+          renderRecipesView();
+          alert("バックアップから復元しました！");
+        } catch (err) {
+          alert("ファイルの読み込みに失敗しました。");
+        } finally {
+          event.target.value = "";
+        }
+      };
+      reader.readAsText(file);
     }
 
     function escapeHtml(str) {
