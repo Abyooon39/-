@@ -85,9 +85,16 @@
         </div>
       </div>
 
-      <!-- 登録済みレシピ一覧 -->
-      <div class="space-y-2">
-        <h2 class="font-bold text-gray-700 text-sm px-1">登録済みレシピ</h2>
+      <!-- 登録済みレシピ一覧 + 検索 -->
+      <div class="space-y-2.5">
+        <div class="flex items-center justify-between px-1">
+          <h2 class="font-bold text-gray-700 text-sm">登録済みレシピ</h2>
+          <span id="recipeCountBadge" class="text-[11px] text-gray-500"></span>
+        </div>
+        <div class="relative">
+          <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm">🔍</span>
+          <input id="recipeSearchInput" type="search" oninput="renderRecipesView()" placeholder="料理名・材料・手順で検索..." class="w-full bg-white border border-orange-200 rounded-xl pl-9 pr-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400 shadow-sm" />
+        </div>
         <div id="recipesContainer" class="space-y-2.5"></div>
       </div>
     </section>
@@ -140,12 +147,27 @@
             <button type="button" onclick="addManualMeal()" class="bg-orange-500 text-white text-sm font-bold px-4 rounded-lg active:bg-orange-600 shrink-0">追加</button>
           </div>
         </div>
-        <!-- レシピ帳から選ぶ -->
-        <div class="space-y-1.5">
+        <!-- レシピ帳から選ぶ + 検索 -->
+        <div class="space-y-2">
           <div class="text-xs font-bold text-gray-500">レシピ帳から追加</div>
+          <div class="relative">
+            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs">🔍</span>
+            <input id="slotRecipeSearchInput" type="search" oninput="renderSlotRecipeList()" placeholder="料理名や材料で絞り込み..." class="w-full border border-gray-200 bg-gray-50 rounded-lg pl-8 pr-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400" />
+          </div>
           <div id="slotRecipeList" class="space-y-1.5"></div>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- 1日の作り方一覧モーダル -->
+  <div id="dayRecipesModal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center">
+    <div class="bg-white w-full max-w-md rounded-t-2xl sm:rounded-2xl max-h-[88vh] flex flex-col overflow-hidden shadow-xl">
+      <div class="px-4 py-3 border-b border-orange-100 bg-orange-50 flex items-center justify-between">
+        <h3 id="dayRecipesModalTitle" class="font-bold text-orange-800 text-base">作り方一覧</h3>
+        <button type="button" onclick="closeDayRecipesModal()" class="text-orange-700 text-xl font-bold px-2">×</button>
+      </div>
+      <div id="dayRecipesContent" class="p-4 overflow-y-auto space-y-4"></div>
     </div>
   </div>
 
@@ -233,8 +255,13 @@
         card.className = "bg-white rounded-2xl shadow-sm border border-orange-100 overflow-hidden";
 
         const header = document.createElement("div");
-        header.className = "bg-orange-50 px-3.5 py-2 border-b border-orange-100 font-bold text-sm text-orange-800";
-        header.textContent = `${day}曜日`;
+        header.className = "bg-orange-50 px-3.5 py-2 border-b border-orange-100 flex items-center justify-between";
+        header.innerHTML = `
+          <span class="font-bold text-sm text-orange-800">${day}曜日</span>
+          <button type="button" onclick="openDayRecipesModal('${day}')" class="text-[11px] font-bold bg-white text-orange-600 border border-orange-200 px-2.5 py-1 rounded-lg active:bg-orange-100 shadow-sm">
+            📖 作り方一覧
+          </button>
+        `;
         card.appendChild(header);
 
         const list = document.createElement("div");
@@ -281,11 +308,70 @@
       renderMenuView();
     }
 
+    // ===== 1日の作り方一覧モーダル =====
+    function openDayRecipesModal(day) {
+      document.getElementById("dayRecipesModalTitle").textContent = `${day}曜日の作り方一覧`;
+      const contentEl = document.getElementById("dayRecipesContent");
+      contentEl.innerHTML = "";
+
+      let hasAny = false;
+      MEALS.forEach(meal => {
+        const key = `${day}_${meal.key}`;
+        const items = state.menu[key] || [];
+        if (items.length === 0) return;
+        hasAny = true;
+
+        const section = document.createElement("div");
+        section.className = "space-y-2";
+        section.innerHTML = `
+          <div class="flex items-center gap-2 border-b border-gray-100 pb-1">
+            <span class="text-xs font-bold px-2 py-0.5 rounded-md ${meal.color}">${meal.label}</span>
+          </div>
+        `;
+
+        items.forEach(it => {
+          const itemCard = document.createElement("div");
+          if (it.type === "recipe") {
+            const r = state.recipes.find(x => x.id === it.recipeId);
+            if (r) {
+              itemCard.className = "bg-orange-50/60 border border-orange-100 rounded-xl p-3 space-y-2";
+              itemCard.innerHTML = `
+                <h4 class="font-bold text-gray-800 text-sm">📖 ${escapeHtml(r.name)}</h4>
+                ${r.ingredients ? `<div class="text-xs text-gray-700 whitespace-pre-wrap"><span class="font-bold text-orange-700">材料：</span>\n${escapeHtml(r.ingredients)}</div>` : ""}
+                ${r.steps ? `<div class="text-xs text-gray-700 whitespace-pre-wrap"><span class="font-bold text-orange-700">手順・メモ：</span>\n${escapeHtml(r.steps)}</div>` : `<div class="text-xs text-gray-400">手順はまだ登録されていません</div>`}
+              `;
+            } else {
+              itemCard.className = "bg-gray-50 border border-gray-200 rounded-xl p-3 text-xs text-gray-400";
+              itemCard.textContent = "削除されたレシピ";
+            }
+          } else {
+            itemCard.className = "bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs text-gray-700 font-medium";
+            itemCard.textContent = `・${it.text}`;
+          }
+          section.appendChild(itemCard);
+        });
+
+        contentEl.appendChild(section);
+      });
+
+      if (!hasAny) {
+        contentEl.innerHTML = `<div class="text-center text-gray-400 text-xs py-10">この日の献立はまだ登録されていません。<br>朝・昼・夜をタップして追加してください。</div>`;
+      }
+
+      document.getElementById("dayRecipesModal").classList.remove("hidden");
+    }
+
+    function closeDayRecipesModal() {
+      document.getElementById("dayRecipesModal").classList.add("hidden");
+    }
+
     // ===== 献立編集モーダル =====
     function openSlotModal(day, mealKey, mealLabel) {
       activeSlot = { day, mealKey };
       document.getElementById("slotModalTitle").textContent = `${day}曜日の${mealLabel}`;
       document.getElementById("manualMealInput").value = "";
+      const searchEl = document.getElementById("slotRecipeSearchInput");
+      if (searchEl) searchEl.value = "";
       renderSlotModal();
       document.getElementById("slotModal").classList.remove("hidden");
     }
@@ -322,12 +408,22 @@
         });
       }
 
+      renderSlotRecipeList();
+    }
+
+    function renderSlotRecipeList() {
       const recipeSelect = document.getElementById("slotRecipeList");
+      if (!recipeSelect) return;
+      const query = (document.getElementById("slotRecipeSearchInput")?.value || "").trim().toLowerCase();
+      const filtered = filterRecipes(query);
+
       recipeSelect.innerHTML = "";
       if (state.recipes.length === 0) {
         recipeSelect.innerHTML = `<p class="text-xs text-gray-400">レシピ帳にレシピがありません</p>`;
+      } else if (filtered.length === 0) {
+        recipeSelect.innerHTML = `<p class="text-xs text-gray-400">条件に合うレシピが見つかりません</p>`;
       } else {
-        state.recipes.forEach(r => {
+        filtered.forEach(r => {
           const btn = document.createElement("button");
           btn.type = "button";
           btn.className = "w-full text-left px-3 py-2 rounded-lg border border-gray-200 text-sm active:bg-orange-50 flex items-center justify-between";
@@ -372,16 +468,40 @@
       renderMenuView();
     }
 
-    // ===== レシピ帳 =====
+    // ===== レシピ帳 + 検索 =====
+    function filterRecipes(query) {
+      if (!query) return state.recipes;
+      return state.recipes.filter(r => {
+        const target = `${r.name || ""} ${r.ingredients || ""} ${r.steps || ""}`.toLowerCase();
+        return target.includes(query);
+      });
+    }
+
     function renderRecipesView() {
       const container = document.getElementById("recipesContainer");
+      const badge = document.getElementById("recipeCountBadge");
       if (!container) return;
+
+      const query = (document.getElementById("recipeSearchInput")?.value || "").trim().toLowerCase();
+      const filtered = filterRecipes(query);
+
+      if (badge) {
+        badge.textContent = query
+          ? `${filtered.length} / ${state.recipes.length} 件`
+          : `全 ${state.recipes.length} 件`;
+      }
+
       container.innerHTML = "";
       if (state.recipes.length === 0) {
         container.innerHTML = `<div class="text-center text-gray-400 text-xs py-8 bg-white rounded-2xl border border-dashed border-gray-200">まだレシピがありません。<br>上のフォームから登録できます。</div>`;
         return;
       }
-      state.recipes.forEach(r => {
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="text-center text-gray-400 text-xs py-8 bg-white rounded-2xl border border-dashed border-gray-200">「${escapeHtml(query)}」に一致するレシピはありません</div>`;
+        return;
+      }
+
+      filtered.forEach(r => {
         const card = document.createElement("div");
         card.className = "bg-white rounded-2xl p-4 shadow-sm border border-orange-100";
         card.innerHTML = `
