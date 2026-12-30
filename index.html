@@ -57,12 +57,15 @@
           <div>
             <div class="text-xs font-bold">✨ AIで合算・カテゴリ整理</div>
             <div class="text-[11px] text-orange-50 leading-snug mt-0.5">
-              「キャベツ200g」と「150g」を合算し、売り場別・五十音順に並べます
+              表記ゆれを統一し、買いやすい単位・売り場別・五十音順に並べます
             </div>
           </div>
           <button type="button" id="aiOrganizeBtn" onclick="organizeShoppingWithAI()" class="bg-white text-orange-600 text-xs font-bold px-3 py-2 rounded-xl shadow-sm active:bg-orange-50 shrink-0">
             整理する
           </button>
+        </div>
+        <div id="shopDirtyNotice" class="hidden text-[11px] bg-white/20 rounded-lg px-2.5 py-1 text-white font-bold">
+          ※ 献立が変更されました。「整理する」で最新に更新できます。
         </div>
         <div id="shopAiStatus" class="text-[11px] text-orange-50 empty:hidden"></div>
         <button type="button" id="resetAiShopBtn" onclick="resetAiShoppingList()" class="hidden text-[11px] underline text-orange-100">
@@ -72,15 +75,16 @@
 
       <!-- 手入力で買い足し -->
       <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-orange-100 space-y-2">
-        <div class="text-xs font-bold text-gray-700">＋ 買い物メモを追加</div>
+        <div class="text-xs font-bold text-gray-700">＋ 買い足しメモを追加</div>
         <div class="flex gap-2">
-          <input id="extraShopInput" type="text" placeholder="例：卵 1パック、牛乳…" class="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400" />
+          <input id="extraShopInput" type="text" placeholder="例：卵 1パック、ティッシュ…" class="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400" />
           <select id="extraShopCategory" class="border border-gray-300 rounded-lg px-2 py-2 text-xs bg-white focus:outline-none">
             <option value="野菜・きのこ類">野菜</option>
             <option value="肉・魚類">肉・魚</option>
             <option value="卵・乳製品・大豆">卵・乳・大豆</option>
-            <option value="その他食材">その他</option>
+            <option value="その他食材">その他食材</option>
             <option value="調味料・油">調味料</option>
+            <option value="日用品">日用品</option>
           </select>
           <button type="button" onclick="addExtraShoppingItem()" class="bg-orange-500 text-white text-xs font-bold px-3 rounded-lg active:bg-orange-600 shrink-0">追加</button>
         </div>
@@ -92,11 +96,16 @@
 
     <!-- ③ レシピ帳ビュー -->
     <section id="view-recipes" class="hidden space-y-4">
-      <!-- 新規レシピ登録カード -->
+      <!-- 新規レシピ登録 / 編集カード -->
       <div class="bg-white rounded-2xl p-4 shadow-sm border border-orange-100 space-y-3">
-        <h2 class="font-bold text-gray-800 text-sm flex items-center gap-1.5">
-          <span>＋</span><span>新規レシピ登録</span>
-        </h2>
+        <div class="flex items-center justify-between">
+          <h2 id="recipeFormTitle" class="font-bold text-gray-800 text-sm flex items-center gap-1.5">
+            <span>＋</span><span>新規レシピ登録</span>
+          </h2>
+          <button type="button" id="cancelEditRecipeBtn" onclick="cancelEditRecipe()" class="hidden text-xs text-gray-500 border border-gray-200 px-2 py-1 rounded-lg active:bg-gray-100">
+            編集をキャンセル
+          </button>
+        </div>
 
         <!-- AI取り込み（URL / コピペ / スクショ） -->
         <div class="bg-orange-50 border border-orange-200 rounded-xl p-3 space-y-3">
@@ -138,6 +147,24 @@
             <label class="block text-xs font-bold text-gray-600 mb-1">料理名 <span class="text-red-500">*</span></label>
             <input id="recipeNameInput" type="text" placeholder="例：鶏むね肉ときのこのレンジ蒸し" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400" />
           </div>
+
+          <!-- タグ入力（最大3つ） -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between">
+              <label class="block text-xs font-bold text-gray-600">タグ（最大3つ）</label>
+              <span class="text-[10px] text-gray-400">スペースや読点区切りで入力</span>
+            </div>
+            <input id="recipeTagsInput" type="text" placeholder="例：メイン 時短 レンジ" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400" />
+            <div class="flex flex-wrap gap-1">
+              <button type="button" onclick="appendQuickTag('メイン')" class="text-[10px] bg-orange-50 text-orange-700 border border-orange-200 px-2 py-0.5 rounded-full active:bg-orange-100">＋メイン</button>
+              <button type="button" onclick="appendQuickTag('副菜')" class="text-[10px] bg-orange-50 text-orange-700 border border-orange-200 px-2 py-0.5 rounded-full active:bg-orange-100">＋副菜</button>
+              <button type="button" onclick="appendQuickTag('汁物')" class="text-[10px] bg-orange-50 text-orange-700 border border-orange-200 px-2 py-0.5 rounded-full active:bg-orange-100">＋汁物</button>
+              <button type="button" onclick="appendQuickTag('時短')" class="text-[10px] bg-orange-50 text-orange-700 border border-orange-200 px-2 py-0.5 rounded-full active:bg-orange-100">＋時短</button>
+              <button type="button" onclick="appendQuickTag('レンジ')" class="text-[10px] bg-orange-50 text-orange-700 border border-orange-200 px-2 py-0.5 rounded-full active:bg-orange-100">＋レンジ</button>
+              <button type="button" onclick="appendQuickTag('作り置き')" class="text-[10px] bg-orange-50 text-orange-700 border border-orange-200 px-2 py-0.5 rounded-full active:bg-orange-100">＋作り置き</button>
+            </div>
+          </div>
+
           <div>
             <label class="block text-xs font-bold text-gray-600 mb-1">材料</label>
             <textarea id="recipeIngredientsInput" rows="3" placeholder="例：鶏むね肉 1枚、しめじ 1パック…" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400"></textarea>
@@ -146,13 +173,13 @@
             <label class="block text-xs font-bold text-gray-600 mb-1">手順・メモ / URL</label>
             <textarea id="recipeStepsInput" rows="3" placeholder="作り方や参考URLなど" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400"></textarea>
           </div>
-          <button type="button" onclick="saveNewRecipe()" class="w-full bg-orange-500 text-white font-bold py-2.5 rounded-xl text-sm shadow-sm active:bg-orange-600">
+          <button type="button" id="saveRecipeBtn" onclick="saveNewRecipe()" class="w-full bg-orange-500 text-white font-bold py-2.5 rounded-xl text-sm shadow-sm active:bg-orange-600">
             レシピを保存する
           </button>
         </div>
       </div>
 
-      <!-- 登録済みレシピ一覧 + 検索 -->
+      <!-- 登録済みレシピ一覧 + 検索 + タグ絞り込み -->
       <div class="space-y-2.5">
         <div class="flex items-center justify-between px-1">
           <h2 class="font-bold text-gray-700 text-sm">登録済みレシピ</h2>
@@ -160,8 +187,9 @@
         </div>
         <div class="relative">
           <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm">🔍</span>
-          <input id="recipeSearchInput" type="search" oninput="renderRecipesView()" placeholder="料理名・材料・手順で検索..." class="w-full bg-white border border-orange-200 rounded-xl pl-9 pr-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400 shadow-sm" />
+          <input id="recipeSearchInput" type="search" oninput="renderRecipesView()" placeholder="料理名・材料・手順・タグで検索..." class="w-full bg-white border border-orange-200 rounded-xl pl-9 pr-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400 shadow-sm" />
         </div>
+        <div id="recipeTagFilterBar" class="flex flex-wrap gap-1.5 px-0.5 empty:hidden"></div>
         <div id="recipesContainer" class="space-y-2.5"></div>
       </div>
     </section>
@@ -194,7 +222,7 @@
       <div class="bg-white rounded-2xl p-4 shadow-sm border border-orange-100 space-y-3">
         <h2 class="font-bold text-gray-800 text-sm">💾 バックアップ・復元</h2>
         <p class="text-xs text-gray-500 leading-relaxed">
-          Safariのデータが消えたときに備えて、献立とレシピをファイルに保存・復元できます（APIキーは含まれません）。
+          Safariのデータが消えたときに備えて、献立・レシピ・買い物リストをファイルに保存・復元できます（APIキーは含まれません）。
         </p>
         <div class="flex gap-2">
           <button type="button" onclick="exportBackup()" class="flex-1 bg-orange-50 text-orange-700 border border-orange-200 font-bold py-2 rounded-xl text-xs active:bg-orange-100">
@@ -233,9 +261,41 @@
           <div class="text-xs font-bold text-gray-500">レシピ帳から追加</div>
           <div class="relative">
             <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs">🔍</span>
-            <input id="slotRecipeSearchInput" type="search" oninput="renderSlotRecipeList()" placeholder="料理名や材料で絞り込み..." class="w-full border border-gray-200 bg-gray-50 rounded-lg pl-8 pr-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400" />
+            <input id="slotRecipeSearchInput" type="search" oninput="renderSlotRecipeList()" placeholder="料理名・材料・タグで絞り込み..." class="w-full border border-gray-200 bg-gray-50 rounded-lg pl-8 pr-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400" />
           </div>
+          <div id="slotTagFilterBar" class="flex flex-wrap gap-1.5 empty:hidden"></div>
           <div id="slotRecipeList" class="space-y-1.5"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 買い足しメモ編集モーダル -->
+  <div id="editExtraModal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl shadow-xl overflow-hidden">
+      <div class="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
+        <h3 class="font-bold text-gray-800 text-sm">買い足しメモを編集</h3>
+        <button type="button" onclick="closeEditExtraModal()" class="text-gray-400 text-xl font-bold px-2">×</button>
+      </div>
+      <div class="p-4 space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-gray-600 mb-1">内容</label>
+          <input id="editExtraTextInput" type="text" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-gray-600 mb-1">カテゴリ</label>
+          <select id="editExtraCategorySelect" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-orange-400">
+            <option value="野菜・きのこ類">🥬 野菜・きのこ類</option>
+            <option value="肉・魚類">🥩 肉・魚類</option>
+            <option value="卵・乳製品・大豆">🥛 卵・乳製品・大豆</option>
+            <option value="その他食材">📦 その他食材</option>
+            <option value="調味料・油">🧂 調味料・油</option>
+            <option value="日用品">🧻 日用品</option>
+          </select>
+        </div>
+        <div class="flex gap-2 pt-1">
+          <button type="button" onclick="closeEditExtraModal()" class="flex-1 bg-gray-100 text-gray-700 font-bold py-2 rounded-xl text-sm">キャンセル</button>
+          <button type="button" onclick="saveEditExtraItem()" class="flex-1 bg-orange-500 text-white font-bold py-2 rounded-xl text-sm">保存</button>
         </div>
       </div>
     </div>
@@ -286,7 +346,8 @@
       { key: "肉・魚類", icon: "🥩", headerClass: "bg-rose-50 border-rose-100 text-rose-800", badgeClass: "text-rose-700" },
       { key: "卵・乳製品・大豆", icon: "🥛", headerClass: "bg-sky-50 border-sky-100 text-sky-800", badgeClass: "text-sky-700" },
       { key: "その他食材", icon: "📦", headerClass: "bg-gray-50 border-gray-200 text-gray-800", badgeClass: "text-gray-600" },
-      { key: "調味料・油", icon: "🧂", headerClass: "bg-amber-50 border-amber-100 text-amber-800", badgeClass: "text-amber-700" }
+      { key: "調味料・油", icon: "🧂", headerClass: "bg-amber-50 border-amber-100 text-amber-800", badgeClass: "text-amber-700" },
+      { key: "日用品", icon: "🧻", headerClass: "bg-purple-50 border-purple-100 text-purple-800", badgeClass: "text-purple-700" }
     ];
 
     const SEASONING_KEYWORDS = [
@@ -297,7 +358,7 @@
       "味噌", "みそ", "ごま油", "胡麻油", "サラダ油", "オリーブオイル", "油",
       "バター", "マヨネーズ", "ケチャップ", "ソース", "オイスターソース",
       "鶏ガラスープ", "鶏がらスープ", "鶏ガラ", "コンソメ", "ほんだし", "だしの素", "だし",
-      "にんにく", "ニンニク", "しょうが", "ショウガ", "生姜",
+      "おろしにんにく", "おろしニンニク", "にんにくチューブ", "おろししょうが", "おろし生姜", "しょうがチューブ",
       "豆板醤", "コチュジャン", "甜麺醤", "ごま", "ゴマ", "カレー粉", "七味", "一味", "唐辛子",
       "わさび", "からし", "マスタード", "片栗粉", "小麦粉", "薄力粉", "強力粉", "米粉", "パン粉",
       "水", "湯", "熱湯", "大さじ", "小さじ", "少々", "適量", "お好みで"
@@ -309,19 +370,26 @@
     const VEG_KEYWORDS = [
       "キャベツ", "レタス", "白菜", "ほうれん草", "小松菜", "もやし", "ねぎ", "ネギ", "長ねぎ", "玉ねぎ", "たまねぎ", "にんじん", "人参", "大根", "だいこん",
       "きゅうり", "トマト", "ミニトマト", "なす", "ピーマン", "パプリカ", "ブロッコリー", "じゃがいも", "さつまいも", "かぼちゃ", "ごぼう", "れんこん", "ニラ", "にら", "大葉", "水菜",
-      "しめじ", "えのき", "まいたけ", "舞茸", "エリンギ", "しいたけ", "椎茸", "きのこ"
+      "しめじ", "えのき", "まいたけ", "舞茸", "エリンギ", "しいたけ", "椎茸", "きのこ", "にんにく", "ニンニク", "生姜", "しょうが"
     ];
     const DAIRY_SOY_KEYWORDS = [
       "卵", "たまご", "玉子", "牛乳", "豆乳", "ヨーグルト", "チーズ", "豆腐", "とうふ", "厚揚げ", "油揚げ", "納豆", "なっとう"
+    ];
+    const DAILY_KEYWORDS = [
+      "ティッシュ", "トイレットペーパー", "洗剤", "シャンプー", "ラップ", "アルミホイル", "キッチンペーパー", "スポンジ", "ゴミ袋", "歯磨き"
     ];
 
     let state = {
       menu: {},
       recipes: [],
       settings: { apiKey: "", model: "gemini-3.5-flash-lite" },
-      shopping: { checks: {}, extras: [], aiList: null }
+      shopping: { checks: {}, extras: [], aiList: null, aiDirty: false }
     };
     let activeSlot = null;
+    let editingRecipeId = null;
+    let editingExtraId = null;
+    let selectedRecipeTag = "";
+    let selectedSlotTag = "";
 
     function loadState() {
       try {
@@ -335,7 +403,8 @@
             shopping: {
               checks: parsed.shopping?.checks || {},
               extras: Array.isArray(parsed.shopping?.extras) ? parsed.shopping.extras : [],
-              aiList: Array.isArray(parsed.shopping?.aiList) ? parsed.shopping.aiList : null
+              aiList: Array.isArray(parsed.shopping?.aiList) ? parsed.shopping.aiList : null,
+              aiDirty: !!parsed.shopping?.aiDirty
             }
           };
         }
@@ -371,6 +440,15 @@
     }
 
     // ===== 買い物リスト =====
+    function normalizeBaseName(text) {
+      return String(text || "")
+        .replace(/（[^）]*）|\([^)]*\)/g, "")
+        .replace(/\d+(\.\d+)?(\/\d+)?\s*(g|kg|ml|l|cc|個|本|玉|袋|パック|枚|片|かけ|丁|束|株|缶|杯|大さじ|小さじ|少々|適量|くらい|程度)?/gi, "")
+        .replace(/[\s・]/g, "")
+        .toLowerCase()
+        .trim();
+    }
+
     function cleanIngredientLine(raw) {
       return raw
         .replace(/^[・•\-*＊\d]+[\.\)）\s]*/, "")
@@ -379,8 +457,9 @@
     }
 
     function guessCategory(text) {
-      if (/^[★☆◎●◆]/.test(text)) return "調味料・油";
       const lower = text.toLowerCase();
+      if (DAILY_KEYWORDS.some(kw => lower.includes(kw.toLowerCase()))) return "日用品";
+      if (/^[★☆◎●◆]/.test(text)) return "調味料・油";
       if (SEASONING_KEYWORDS.some(kw => lower.includes(kw.toLowerCase()))) return "調味料・油";
       if (MEAT_FISH_KEYWORDS.some(kw => lower.includes(kw.toLowerCase()))) return "肉・魚類";
       if (VEG_KEYWORDS.some(kw => lower.includes(kw.toLowerCase()))) return "野菜・きのこ類";
@@ -413,18 +492,17 @@
       CATEGORY_META.forEach(c => grouped[c.key] = []);
 
       if (state.shopping.aiList && state.shopping.aiList.length > 0) {
-        // AI整理済みリストを使用
-        state.shopping.aiList.forEach((it, idx) => {
+        state.shopping.aiList.forEach(it => {
           const cat = CATEGORY_META.some(c => c.key === it.category) ? it.category : "その他食材";
           grouped[cat].push({
             key: `ai_${it.label}_${cat}`,
+            baseKey: `base_${normalizeBaseName(it.label)}_${cat}`,
             label: it.label,
             count: 1,
             isExtra: false
           });
         });
       } else {
-        // 通常表示（集計して五十音順）
         const rawList = collectRawIngredients();
         const counts = new Map();
         rawList.forEach(line => {
@@ -432,7 +510,15 @@
           if (counts.has(k)) {
             counts.get(k).count += 1;
           } else {
-            counts.set(k, { key: k, label: line, count: 1, category: guessCategory(line), isExtra: false });
+            const cat = guessCategory(line);
+            counts.set(k, {
+              key: k,
+              baseKey: `base_${normalizeBaseName(line)}_${cat}`,
+              label: line,
+              count: 1,
+              category: cat,
+              isExtra: false
+            });
           }
         });
         counts.forEach(item => {
@@ -445,28 +531,41 @@
         const cat = CATEGORY_META.some(c => c.key === ex.category) ? ex.category : "その他食材";
         grouped[cat].push({
           key: `extra_${ex.id}`,
+          baseKey: null,
           id: ex.id,
           label: ex.text,
           count: 1,
+          category: cat,
           isExtra: true
         });
       });
 
-      // 各カテゴリ内を五十音順でソート
+      // 各カテゴリ内を「未チェック上・チェック済み下」、それぞれの中で五十音順
       CATEGORY_META.forEach(c => {
-        grouped[c.key].sort((a, b) => a.label.localeCompare(b.label, "ja"));
+        grouped[c.key].sort((a, b) => {
+          const ca = isShoppingItemChecked(a) ? 1 : 0;
+          const cb = isShoppingItemChecked(b) ? 1 : 0;
+          if (ca !== cb) return ca - cb;
+          return a.label.localeCompare(b.label, "ja");
+        });
       });
 
       return grouped;
     }
 
+    function isShoppingItemChecked(item) {
+      return !!(state.shopping.checks[item.key]);
+    }
+
     function renderShoppingView() {
       const container = document.getElementById("shoppingCategoriesContainer");
       const resetBtn = document.getElementById("resetAiShopBtn");
+      const dirtyNotice = document.getElementById("shopDirtyNotice");
       if (!container) return;
 
       const usingAi = !!(state.shopping.aiList && state.shopping.aiList.length > 0);
       resetBtn?.classList.toggle("hidden", !usingAi);
+      dirtyNotice?.classList.toggle("hidden", !(usingAi && state.shopping.aiDirty));
 
       const grouped = buildShoppingGroups();
       container.innerHTML = "";
@@ -481,12 +580,13 @@
         const items = grouped[meta.key];
         if (items.length === 0) return;
 
+        const uncheckedCount = items.filter(i => !isShoppingItemChecked(i)).length;
         const card = document.createElement("div");
         card.className = "bg-white rounded-2xl shadow-sm border border-orange-100 overflow-hidden";
         card.innerHTML = `
           <div class="px-4 py-2 border-b flex items-center justify-between ${meta.headerClass}">
             <h2 class="font-bold text-sm">${meta.icon} ${meta.key}</h2>
-            <span class="text-[11px] font-bold ${meta.badgeClass}">${items.length} 件</span>
+            <span class="text-[11px] font-bold ${meta.badgeClass}">${uncheckedCount} / ${items.length} 件</span>
           </div>
         `;
 
@@ -494,25 +594,32 @@
         list.className = "divide-y divide-gray-100";
 
         items.forEach(item => {
-          const checked = !!state.shopping.checks[item.key];
+          const checked = isShoppingItemChecked(item);
           const row = document.createElement("div");
-          row.className = "px-3.5 py-2.5 flex items-center gap-2.5";
+          row.className = `px-3.5 py-2.5 flex items-center gap-2 ${checked ? "bg-gray-50/70" : ""}`;
 
           const btn = document.createElement("button");
           btn.type = "button";
-          btn.className = "flex-1 flex items-center gap-2.5 text-left";
-          btn.onclick = () => toggleShoppingCheck(item.key);
+          btn.className = "flex-1 flex items-center gap-2.5 text-left min-w-0";
+          btn.onclick = () => toggleShoppingCheck(item);
           btn.innerHTML = `
             <span class="w-5 h-5 rounded-md border flex items-center justify-center shrink-0 text-xs font-bold ${checked ? "bg-orange-500 border-orange-500 text-white" : "border-gray-300 bg-white"}">
               ${checked ? "✓" : ""}
             </span>
-            <span class="text-sm ${checked ? "line-through text-gray-400" : "text-gray-800"}">
+            <span class="text-sm truncate ${checked ? "line-through text-gray-400" : "text-gray-800"}">
               ${escapeHtml(item.label)}${item.count > 1 ? ` <span class="text-xs font-bold text-orange-600">(×${item.count})</span>` : ""}
             </span>
           `;
           row.appendChild(btn);
 
           if (item.isExtra) {
+            const editBtn = document.createElement("button");
+            editBtn.type = "button";
+            editBtn.className = "text-xs text-orange-500 font-bold px-1.5 py-1 shrink-0";
+            editBtn.textContent = "編集";
+            editBtn.onclick = () => openEditExtraModal(item.id);
+            row.appendChild(editBtn);
+
             const delBtn = document.createElement("button");
             delBtn.type = "button";
             delBtn.className = "text-xs text-red-400 font-bold px-1.5 py-1 shrink-0";
@@ -544,18 +651,39 @@
         return;
       }
 
+      // 現在のチェック済み状態をベース名で記憶して引き継ぐ
+      const prevCheckedBases = new Set();
+      if (state.shopping.aiList) {
+        state.shopping.aiList.forEach(it => {
+          const k = `ai_${it.label}_${it.category}`;
+          if (state.shopping.checks[k]) {
+            prevCheckedBases.add(`${normalizeBaseName(it.label)}_${it.category}`);
+          }
+        });
+      }
+
       const model = state.settings?.model || "gemini-3.5-flash-lite";
       if (statusEl) statusEl.textContent = "AIが材料を合算・分類中…";
       if (btn) btn.disabled = true;
 
       try {
-        const prompt = `以下の買い物リスト（1週間分の献立の材料）を整理してください。
-ルール：
-1. 同じ食材・調味料（例：「キャベツ 200g」と「キャベツ 150g」）は1つに合算する（例：「キャベツ 350g」）。単位が違って足せない場合は「キャベツ 1/2個 + 150g」のようにまとめる。
-2. category は必ず次の5つのいずれかを選ぶ：「野菜・きのこ類」「肉・魚類」「卵・乳製品・大豆」「その他食材」「調味料・油」
-3. 各カテゴリ内で五十音順になるよう整理する。
-4. 出力はJSON配列のみとする（説明文不要）。形式:
-[{"category":"野菜・きのこ類","label":"キャベツ 350g"}]
+        const prompt = `以下の買い物リスト（1週間分の献立の材料）を、スーパーで実際に買い物しやすい形に整理してください。
+
+【絶対ルール】
+1. 表記ゆれの完全統一：ひらがな・カタカナ・漢字の違い（例：「おろしにんにく」と「おろしニンニク」、「にんじん」と「ニンジン」、「タマネギ」と「玉ねぎ」）や、「みじん切り」などの切り方・調理法はすべて無視して1つの項目にまとめる。
+2. 卵・派生品の統合：「卵」「全卵」「卵黄」「卵白」はすべて「卵」として合算する（例：卵1個＋卵黄2個 → 卵 3個）。
+3. 「＋」を残さず、スーパーで買う単位（本・個・玉・袋・パックなど）に換算する：
+   - 単位が違うものは一般的な1個あたりの重さ（例：にんじん1本≒150g、玉ねぎ1個≒200g、キャベツ1玉≒1kg）で換算して合算し、買う必要がある整数（または1/2個・1/2袋など買いやすい単位）に切り上げる。
+   - 例：「にんじん 50g + 1/6本」→「にんじん 1本」
+   - 例：「タマネギ・玉ねぎ 1個 + 1/5玉」→「玉ねぎ 2個」
+4. 【重要】チューブ調味料と生の薬味は絶対に混ぜない：
+   - 「おろしにんにく」「おろしニンニク」「にんにくチューブ」などはすべて「おろしにんにく（チューブ）」に統一し、category は「調味料・油」にする。
+   - 「おろししょうが」「おろし生姜」「生姜すりおろし」「しょうがチューブ」などはすべて「おろし生姜（チューブ）」に統一し、category は「調味料・油」にする。
+   - 一方で「にんにく 1片」「にんにく（みじん切り）」「生姜 5g」「しょうが」など、生のもの・チューブではないものは上記とは絶対にまとめず、「野菜・きのこ類」に残す。
+5. category は必ず次の6つのいずれかを選ぶ：「野菜・きのこ類」「肉・魚類」「卵・乳製品・大豆」「その他食材」「調味料・油」「日用品」
+6. 各カテゴリ内で五十音順になるよう整理する。
+7. 出力はJSON配列のみとする（説明文・マークダウン不要）。形式:
+[{"category":"野菜・きのこ類","label":"にんじん 1本"}]
 
 材料リスト：
 ${rawList.join("\n")}`;
@@ -573,12 +701,27 @@ ${rawList.join("\n")}`;
         const parsed = JSON.parse(match[0]);
         if (!Array.isArray(parsed)) throw new Error("不正な形式です");
 
-        state.shopping.aiList = parsed
+        const newAiList = parsed
           .filter(x => x && typeof x.label === "string")
-          .map(x => ({ category: x.category || "その他食材", label: x.label.trim() }));
+          .map(x => ({
+            category: CATEGORY_META.some(c => c.key === x.category) ? x.category : "その他食材",
+            label: x.label.trim()
+          }));
+
+        // ベース名が一致していたもののチェック状態を復元
+        newAiList.forEach(it => {
+          const baseKey = `${normalizeBaseName(it.label)}_${it.category}`;
+          const fullKey = `ai_${it.label}_${it.category}`;
+          if (prevCheckedBases.has(baseKey)) {
+            state.shopping.checks[fullKey] = true;
+          }
+        });
+
+        state.shopping.aiList = newAiList;
+        state.shopping.aiDirty = false;
         saveState();
         renderShoppingView();
-        if (statusEl) statusEl.textContent = `整理完了！（${state.shopping.aiList.length}件にまとめました）`;
+        if (statusEl) statusEl.textContent = `整理完了！（${newAiList.length}件／チェック状態も引き継ぎました）`;
       } catch (err) {
         console.error(err);
         if (statusEl) statusEl.textContent = "AI整理に失敗しました。APIキーやモデル名を確認してください。";
@@ -589,15 +732,19 @@ ${rawList.join("\n")}`;
 
     function resetAiShoppingList() {
       state.shopping.aiList = null;
+      state.shopping.aiDirty = false;
       saveState();
       const statusEl = document.getElementById("shopAiStatus");
       if (statusEl) statusEl.textContent = "";
       renderShoppingView();
     }
 
-    function toggleShoppingCheck(key) {
-      if (state.shopping.checks[key]) delete state.shopping.checks[key];
-      else state.shopping.checks[key] = true;
+    function toggleShoppingCheck(item) {
+      if (state.shopping.checks[item.key]) {
+        delete state.shopping.checks[item.key];
+      } else {
+        state.shopping.checks[item.key] = true;
+      }
       saveState();
       renderShoppingView();
     }
@@ -611,6 +758,38 @@ ${rawList.join("\n")}`;
       input.value = "";
       saveState();
       renderShoppingView();
+    }
+
+    function openEditExtraModal(id) {
+      const item = state.shopping.extras.find(ex => ex.id === id);
+      if (!item) return;
+      editingExtraId = id;
+      document.getElementById("editExtraTextInput").value = item.text;
+      document.getElementById("editExtraCategorySelect").value = item.category || "その他食材";
+      document.getElementById("editExtraModal").classList.remove("hidden");
+    }
+
+    function closeEditExtraModal() {
+      editingExtraId = null;
+      document.getElementById("editExtraModal").classList.add("hidden");
+    }
+
+    function saveEditExtraItem() {
+      if (!editingExtraId) return;
+      const text = document.getElementById("editExtraTextInput").value.trim();
+      const category = document.getElementById("editExtraCategorySelect").value;
+      if (!text) {
+        alert("内容を入力してください");
+        return;
+      }
+      const item = state.shopping.extras.find(ex => ex.id === editingExtraId);
+      if (item) {
+        item.text = text;
+        item.category = category;
+        saveState();
+        renderShoppingView();
+      }
+      closeEditExtraModal();
     }
 
     function deleteExtraShoppingItem(id) {
@@ -687,7 +866,7 @@ ${rawList.join("\n")}`;
     function clearAllMenu() {
       if (!confirm("今週の献立をすべてリセットしますか？（レシピ帳は消えません）")) return;
       state.menu = {};
-      state.shopping.aiList = null;
+      if (state.shopping.aiList) state.shopping.aiDirty = true;
       saveState();
       renderMenuView();
     }
@@ -719,8 +898,12 @@ ${rawList.join("\n")}`;
             const r = state.recipes.find(x => x.id === it.recipeId);
             if (r) {
               itemCard.className = "bg-orange-50/60 border border-orange-100 rounded-xl p-3 space-y-2";
+              const tagsHtml = (Array.isArray(r.tags) && r.tags.length > 0)
+                ? `<div class="flex flex-wrap gap-1">${r.tags.map(t => `<span class="text-[10px] bg-white text-orange-700 border border-orange-200 px-1.5 py-0.5 rounded-full">#${escapeHtml(t)}</span>`).join("")}</div>`
+                : "";
               itemCard.innerHTML = `
                 <h4 class="font-bold text-gray-800 text-sm">📖 ${escapeHtml(r.name)}</h4>
+                ${tagsHtml}
                 ${r.ingredients ? `<div class="text-xs text-gray-700 whitespace-pre-wrap"><span class="font-bold text-orange-700">材料：</span>\n${escapeHtml(r.ingredients)}</div>` : ""}
                 ${r.steps ? `<div class="text-xs text-gray-700 whitespace-pre-wrap"><span class="font-bold text-orange-700">手順・メモ：</span>\n${escapeHtml(r.steps)}</div>` : `<div class="text-xs text-gray-400">手順はまだ登録されていません</div>`}
               `;
@@ -752,6 +935,7 @@ ${rawList.join("\n")}`;
     // ===== 献立編集モーダル =====
     function openSlotModal(day, mealKey, mealLabel) {
       activeSlot = { day, mealKey };
+      selectedSlotTag = "";
       document.getElementById("slotModalTitle").textContent = `${day}曜日の${mealLabel}`;
       document.getElementById("manualMealInput").value = "";
       const searchEl = document.getElementById("slotRecipeSearchInput");
@@ -792,6 +976,29 @@ ${rawList.join("\n")}`;
         });
       }
 
+      renderSlotTagFilterBar();
+      renderSlotRecipeList();
+    }
+
+    function renderSlotTagFilterBar() {
+      const bar = document.getElementById("slotTagFilterBar");
+      if (!bar) return;
+      const tags = getAllTags();
+      if (tags.length === 0) {
+        bar.innerHTML = "";
+        return;
+      }
+      bar.innerHTML = `
+        <button type="button" onclick="selectSlotTag('')" class="text-[10px] px-2 py-0.5 rounded-full border font-bold ${selectedSlotTag === "" ? "bg-orange-500 text-white border-orange-500" : "bg-white text-gray-600 border-gray-200"}">すべて</button>
+        ${tags.map(t => `
+          <button type="button" onclick="selectSlotTag('${escapeHtml(t)}')" class="text-[10px] px-2 py-0.5 rounded-full border font-bold ${selectedSlotTag === t ? "bg-orange-500 text-white border-orange-500" : "bg-white text-gray-600 border-gray-200"}">#${escapeHtml(t)}</button>
+        `).join("")}
+      `;
+    }
+
+    function selectSlotTag(tag) {
+      selectedSlotTag = tag;
+      renderSlotTagFilterBar();
       renderSlotRecipeList();
     }
 
@@ -799,7 +1006,7 @@ ${rawList.join("\n")}`;
       const recipeSelect = document.getElementById("slotRecipeList");
       if (!recipeSelect) return;
       const query = (document.getElementById("slotRecipeSearchInput")?.value || "").trim().toLowerCase();
-      const filtered = filterRecipes(query);
+      const filtered = filterRecipes(query, selectedSlotTag);
 
       recipeSelect.innerHTML = "";
       if (state.recipes.length === 0) {
@@ -810,8 +1017,11 @@ ${rawList.join("\n")}`;
         filtered.forEach(r => {
           const btn = document.createElement("button");
           btn.type = "button";
-          btn.className = "w-full text-left px-3 py-2 rounded-lg border border-gray-200 text-sm active:bg-orange-50 flex items-center justify-between";
-          btn.innerHTML = `<span class="truncate pr-2">${escapeHtml(r.name)}</span><span class="text-orange-500 text-xs font-bold shrink-0">＋追加</span>`;
+          btn.className = "w-full text-left px-3 py-2 rounded-lg border border-gray-200 text-sm active:bg-orange-50 flex items-center justify-between gap-2";
+          const tagBadges = (Array.isArray(r.tags) && r.tags.length > 0)
+            ? `<div class="flex flex-wrap gap-1 mt-0.5">${r.tags.map(t => `<span class="text-[10px] text-orange-600">#${escapeHtml(t)}</span>`).join("")}</div>`
+            : "";
+          btn.innerHTML = `<div class="min-w-0"><div class="truncate">${escapeHtml(r.name)}</div>${tagBadges}</div><span class="text-orange-500 text-xs font-bold shrink-0">＋追加</span>`;
           btn.addEventListener("click", () => addRecipeToSlot(r.id));
           recipeSelect.appendChild(btn);
         });
@@ -837,7 +1047,7 @@ ${rawList.join("\n")}`;
       const key = `${activeSlot.day}_${activeSlot.mealKey}`;
       if (!state.menu[key]) state.menu[key] = [];
       state.menu[key].push({ type: "recipe", recipeId });
-      state.shopping.aiList = null; // 献立変更時は再整理できるよう解除
+      if (state.shopping.aiList) state.shopping.aiDirty = true;
       saveState();
       renderSlotModal();
       renderMenuView();
@@ -848,19 +1058,73 @@ ${rawList.join("\n")}`;
       const key = `${activeSlot.day}_${activeSlot.mealKey}`;
       if (!state.menu[key]) return;
       state.menu[key].splice(idx, 1);
-      state.shopping.aiList = null;
+      if (state.shopping.aiList) state.shopping.aiDirty = true;
       saveState();
       renderSlotModal();
       renderMenuView();
     }
 
-    // ===== レシピ帳 + 検索 =====
-    function filterRecipes(query) {
-      if (!query) return state.recipes;
+    // ===== レシピ帳 + タグ + 編集 + 検索 =====
+    function parseTagsInput(raw) {
+      return [...new Set(
+        String(raw || "")
+          .split(/[\s,、]+/)
+          .map(t => t.replace(/^#/, "").trim())
+          .filter(Boolean)
+      )].slice(0, 3);
+    }
+
+    function appendQuickTag(tag) {
+      const input = document.getElementById("recipeTagsInput");
+      const current = parseTagsInput(input.value);
+      if (current.includes(tag)) return;
+      if (current.length >= 3) {
+        alert("タグは最大3つまで設定できます");
+        return;
+      }
+      current.push(tag);
+      input.value = current.join(" ");
+    }
+
+    function getAllTags() {
+      const set = new Set();
+      state.recipes.forEach(r => {
+        if (Array.isArray(r.tags)) {
+          r.tags.forEach(t => { if (t) set.add(t); });
+        }
+      });
+      return [...set].sort((a, b) => a.localeCompare(b, "ja"));
+    }
+
+    function filterRecipes(query, tagFilter = "") {
       return state.recipes.filter(r => {
-        const target = `${r.name || ""} ${r.ingredients || ""} ${r.steps || ""}`.toLowerCase();
+        const tags = Array.isArray(r.tags) ? r.tags : [];
+        if (tagFilter && !tags.includes(tagFilter)) return false;
+        if (!query) return true;
+        const target = `${r.name || ""} ${r.ingredients || ""} ${r.steps || ""} ${tags.join(" ")}`.toLowerCase();
         return target.includes(query);
       });
+    }
+
+    function renderRecipeTagFilterBar() {
+      const bar = document.getElementById("recipeTagFilterBar");
+      if (!bar) return;
+      const tags = getAllTags();
+      if (tags.length === 0) {
+        bar.innerHTML = "";
+        return;
+      }
+      bar.innerHTML = `
+        <button type="button" onclick="selectRecipeTag('')" class="text-[11px] px-2.5 py-1 rounded-full border font-bold ${selectedRecipeTag === "" ? "bg-orange-500 text-white border-orange-500" : "bg-white text-gray-600 border-orange-200"}">すべて</button>
+        ${tags.map(t => `
+          <button type="button" onclick="selectRecipeTag('${escapeHtml(t)}')" class="text-[11px] px-2.5 py-1 rounded-full border font-bold ${selectedRecipeTag === t ? "bg-orange-500 text-white border-orange-500" : "bg-white text-orange-700 border-orange-200"}">#${escapeHtml(t)}</button>
+        `).join("")}
+      `;
+    }
+
+    function selectRecipeTag(tag) {
+      selectedRecipeTag = tag;
+      renderRecipesView();
     }
 
     function renderRecipesView() {
@@ -868,11 +1132,13 @@ ${rawList.join("\n")}`;
       const badge = document.getElementById("recipeCountBadge");
       if (!container) return;
 
+      renderRecipeTagFilterBar();
+
       const query = (document.getElementById("recipeSearchInput")?.value || "").trim().toLowerCase();
-      const filtered = filterRecipes(query);
+      const filtered = filterRecipes(query, selectedRecipeTag);
 
       if (badge) {
-        badge.textContent = query
+        badge.textContent = (query || selectedRecipeTag)
           ? `${filtered.length} / ${state.recipes.length} 件`
           : `全 ${state.recipes.length} 件`;
       }
@@ -883,18 +1149,25 @@ ${rawList.join("\n")}`;
         return;
       }
       if (filtered.length === 0) {
-        container.innerHTML = `<div class="text-center text-gray-400 text-xs py-8 bg-white rounded-2xl border border-dashed border-gray-200">「${escapeHtml(query)}」に一致するレシピはありません</div>`;
+        container.innerHTML = `<div class="text-center text-gray-400 text-xs py-8 bg-white rounded-2xl border border-dashed border-gray-200">条件に一致するレシピはありません</div>`;
         return;
       }
 
       filtered.forEach(r => {
         const card = document.createElement("div");
         card.className = "bg-white rounded-2xl p-4 shadow-sm border border-orange-100";
+        const tagsHtml = (Array.isArray(r.tags) && r.tags.length > 0)
+          ? `<div class="flex flex-wrap gap-1 mt-1.5">${r.tags.map(t => `<span class="text-[10px] bg-orange-50 text-orange-700 border border-orange-200 px-2 py-0.5 rounded-full font-bold">#${escapeHtml(t)}</span>`).join("")}</div>`
+          : "";
         card.innerHTML = `
           <div class="flex items-start justify-between gap-2">
             <h3 class="font-bold text-gray-800 text-sm">${escapeHtml(r.name)}</h3>
-            <button type="button" class="text-xs text-red-500 font-bold shrink-0" onclick="deleteRecipe('${r.id}')">削除</button>
+            <div class="flex items-center gap-2 shrink-0">
+              <button type="button" class="text-xs text-orange-600 font-bold" onclick="startEditRecipe('${r.id}')">編集</button>
+              <button type="button" class="text-xs text-red-500 font-bold" onclick="deleteRecipe('${r.id}')">削除</button>
+            </div>
           </div>
+          ${tagsHtml}
           ${r.ingredients ? `<div class="mt-2 text-xs text-gray-600 whitespace-pre-wrap"><span class="font-bold text-orange-600">材料：</span>\n${escapeHtml(r.ingredients)}</div>` : ""}
           ${r.steps ? `<div class="mt-2 text-xs text-gray-600 whitespace-pre-wrap"><span class="font-bold text-orange-600">手順・メモ：</span>\n${escapeHtml(r.steps)}</div>` : ""}
         `;
@@ -902,8 +1175,36 @@ ${rawList.join("\n")}`;
       });
     }
 
+    function startEditRecipe(id) {
+      const r = state.recipes.find(x => x.id === id);
+      if (!r) return;
+      editingRecipeId = id;
+      document.getElementById("recipeNameInput").value = r.name || "";
+      document.getElementById("recipeTagsInput").value = Array.isArray(r.tags) ? r.tags.join(" ") : "";
+      document.getElementById("recipeIngredientsInput").value = r.ingredients || "";
+      document.getElementById("recipeStepsInput").value = r.steps || "";
+      document.getElementById("recipeFormTitle").innerHTML = `<span>✏️</span><span>レシピを編集</span>`;
+      document.getElementById("saveRecipeBtn").textContent = "変更を上書き保存する";
+      document.getElementById("cancelEditRecipeBtn").classList.remove("hidden");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function cancelEditRecipe() {
+      editingRecipeId = null;
+      document.getElementById("recipeNameInput").value = "";
+      document.getElementById("recipeTagsInput").value = "";
+      document.getElementById("recipeIngredientsInput").value = "";
+      document.getElementById("recipeStepsInput").value = "";
+      document.getElementById("recipeUrlInput").value = "";
+      document.getElementById("recipePasteInput").value = "";
+      document.getElementById("recipeFormTitle").innerHTML = `<span>＋</span><span>新規レシピ登録</span>`;
+      document.getElementById("saveRecipeBtn").textContent = "レシピを保存する";
+      document.getElementById("cancelEditRecipeBtn").classList.add("hidden");
+    }
+
     function saveNewRecipe() {
       const nameEl = document.getElementById("recipeNameInput");
+      const tagsEl = document.getElementById("recipeTagsInput");
       const ingEl = document.getElementById("recipeIngredientsInput");
       const stepsEl = document.getElementById("recipeStepsInput");
       const name = nameEl.value.trim();
@@ -911,27 +1212,42 @@ ${rawList.join("\n")}`;
         alert("料理名を入力してください");
         return;
       }
-      state.recipes.unshift({
-        id: "r_" + Date.now(),
-        name,
-        ingredients: ingEl.value.trim(),
-        steps: stepsEl.value.trim()
-      });
-      nameEl.value = "";
-      ingEl.value = "";
-      stepsEl.value = "";
-      const urlEl = document.getElementById("recipeUrlInput");
-      if (urlEl) urlEl.value = "";
-      const pasteEl = document.getElementById("recipePasteInput");
-      if (pasteEl) pasteEl.value = "";
-      saveState();
-      renderRecipesView();
-      alert("レシピを保存しました！");
+      const tags = parseTagsInput(tagsEl.value);
+
+      if (editingRecipeId) {
+        const target = state.recipes.find(x => x.id === editingRecipeId);
+        if (target) {
+          target.name = name;
+          target.tags = tags;
+          target.ingredients = ingEl.value.trim();
+          target.steps = stepsEl.value.trim();
+          if (state.shopping.aiList) state.shopping.aiDirty = true;
+        }
+        cancelEditRecipe();
+        saveState();
+        renderRecipesView();
+        renderMenuView();
+        alert("レシピを更新しました！");
+      } else {
+        state.recipes.unshift({
+          id: "r_" + Date.now(),
+          name,
+          tags,
+          ingredients: ingEl.value.trim(),
+          steps: stepsEl.value.trim()
+        });
+        cancelEditRecipe();
+        saveState();
+        renderRecipesView();
+        alert("レシピを保存しました！");
+      }
     }
 
     function deleteRecipe(id) {
       if (!confirm("このレシピを削除しますか？")) return;
       state.recipes = state.recipes.filter(r => r.id !== id);
+      if (editingRecipeId === id) cancelEditRecipe();
+      if (state.shopping.aiList) state.shopping.aiDirty = true;
       saveState();
       renderRecipesView();
       renderMenuView();
@@ -1007,10 +1323,10 @@ ${rawList.join("\n")}`;
 
         if (statusEl) statusEl.textContent = "AIで材料・手順を整理中…";
         await parseRecipeTextWithAI(pageText, targetUrl);
-        if (statusEl) statusEl.textContent = "URLから取り込み完了！内容を確認して「レシピを保存する」を押してください。";
+        if (statusEl) statusEl.textContent = "URLから取り込み完了！内容を確認して保存してください。";
       } catch (err) {
         console.error(err);
-        if (statusEl) statusEl.textContent = "URLからの自動取得に失敗しました。サイト側の制限の可能性があるため、下の「本文コピペ」または「スクショ読み取り」をお試しください。";
+        if (statusEl) statusEl.textContent = "URLからの自動取得に失敗しました。下の「本文コピペ」または「スクショ読み取り」をお試しください。";
       }
     }
 
@@ -1033,7 +1349,7 @@ ${rawList.join("\n")}`;
       try {
         const sourceUrl = (document.getElementById("recipeUrlInput")?.value || "").trim();
         await parseRecipeTextWithAI(rawText, sourceUrl);
-        if (statusEl) statusEl.textContent = "解析完了！内容を確認して「レシピを保存する」を押してください。";
+        if (statusEl) statusEl.textContent = "解析完了！内容を確認して保存してください。";
       } catch (err) {
         console.error(err);
         if (statusEl) statusEl.textContent = "解析に失敗しました。APIキーやモデル名を確認してください。";
@@ -1083,7 +1399,7 @@ ${rawList.join("\n")}`;
         document.getElementById("recipeNameInput").value = parsed.name || "";
         document.getElementById("recipeIngredientsInput").value = parsed.ingredients || "";
         document.getElementById("recipeStepsInput").value = parsed.steps || "";
-        if (statusEl) statusEl.textContent = "読み取り完了！内容を確認して「レシピを保存する」を押してください。";
+        if (statusEl) statusEl.textContent = "読み取り完了！内容を確認して保存してください。";
       } catch (err) {
         console.error(err);
         if (statusEl) statusEl.textContent = "読み取りに失敗しました。APIキーやモデル名を確認してください。";
@@ -1137,7 +1453,8 @@ ${rawList.join("\n")}`;
             state.shopping = {
               checks: parsed.shopping.checks || {},
               extras: Array.isArray(parsed.shopping.extras) ? parsed.shopping.extras : [],
-              aiList: Array.isArray(parsed.shopping.aiList) ? parsed.shopping.aiList : null
+              aiList: Array.isArray(parsed.shopping.aiList) ? parsed.shopping.aiList : null,
+              aiDirty: !!parsed.shopping.aiDirty
             };
           }
           saveState();
