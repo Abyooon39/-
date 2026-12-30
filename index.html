@@ -54,7 +54,7 @@
           <span>＋</span><span>新規レシピ登録</span>
         </h2>
 
-        <!-- AI取り込み（URL / スクショ） -->
+        <!-- AI取り込み（URL / コピペ / スクショ） -->
         <div class="bg-orange-50 border border-orange-200 rounded-xl p-3 space-y-3">
           <!-- URLから取り込み -->
           <div class="space-y-1.5">
@@ -65,6 +65,17 @@
                 取得
               </button>
             </div>
+          </div>
+
+          <div class="border-t border-orange-200/70"></div>
+
+          <!-- テキストコピペから取り込み -->
+          <div class="space-y-1.5">
+            <span class="block text-xs font-bold text-orange-700">📋 本文コピペからAI自動入力</span>
+            <textarea id="recipePasteInput" rows="2" placeholder="レシピページの文章をそのまま貼り付け..." class="w-full bg-white border border-orange-200 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-orange-400"></textarea>
+            <button type="button" onclick="extractRecipeFromText()" class="w-full bg-white text-orange-600 border border-orange-300 text-xs font-bold py-2 rounded-lg active:bg-orange-100">
+              貼り付けた文章を解析する
+            </button>
           </div>
 
           <div class="border-t border-orange-200/70"></div>
@@ -119,7 +130,7 @@
       <div class="bg-white rounded-2xl p-4 shadow-sm border border-orange-100 space-y-3">
         <h2 class="font-bold text-gray-800 text-sm">🤖 Gemini API 設定</h2>
         <p class="text-xs text-gray-500 leading-relaxed">
-          URL・スクショからレシピを自動抽出する機能を使うための設定です。キーはこのiPhoneのブラウザ内（LocalStorage）にのみ保存されます。
+          URL・コピペ・スクショからレシピを自動抽出する機能を使うための設定です。キーはこのiPhoneのブラウザ内（LocalStorage）にのみ保存されます。
         </p>
         <div>
           <label class="block text-xs font-bold text-gray-600 mb-1">Gemini APIキー</label>
@@ -568,6 +579,8 @@
       stepsEl.value = "";
       const urlEl = document.getElementById("recipeUrlInput");
       if (urlEl) urlEl.value = "";
+      const pasteEl = document.getElementById("recipePasteInput");
+      if (pasteEl) pasteEl.value = "";
       saveState();
       renderRecipesView();
       alert("レシピを保存しました！");
@@ -581,7 +594,37 @@
       renderMenuView();
     }
 
-    // ===== AI URL解析 =====
+    // ===== 共通：Geminiにテキスト解析を依頼 =====
+    async function parseRecipeTextWithAI(rawText, sourceUrl = "") {
+      const apiKey = state.settings?.apiKey?.trim();
+      const model = state.settings?.model || "gemini-3.5-flash-lite";
+      const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const res = await fetch(geminiUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{
+            parts: [{
+              text: `以下のレシピテキストから料理の情報を抽出し、次のJSON形式のみで返してください: {"name":"料理名","ingredients":"材料の箇条書き（改行区切り）","steps":"手順の箇条書き（番号付き・改行区切り）"}\n\n---\n${rawText.slice(0, 12000)}`
+            }]
+          }]
+        })
+      });
+      const data = await res.json();
+      const outText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+      const jsonMatch = outText.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) throw new Error("JSONの抽出に失敗しました");
+      const parsed = JSON.parse(jsonMatch[0]);
+
+      document.getElementById("recipeNameInput").value = parsed.name || "";
+      document.getElementById("recipeIngredientsInput").value = parsed.ingredients || "";
+      const stepsText = sourceUrl
+        ? (parsed.steps ? `${parsed.steps}\n\n元URL: ${sourceUrl}` : `元URL: ${sourceUrl}`)
+        : (parsed.steps || "");
+      document.getElementById("recipeStepsInput").value = stepsText;
+    }
+
+    // ===== AI URL解析（2段フォールバック） =====
     async function extractRecipeFromUrl() {
       const urlEl = document.getElementById("recipeUrlInput");
       const targetUrl = (urlEl?.value || "").trim();
@@ -591,50 +634,68 @@
         alert("http:// または https:// から始まる有効なURLを入力してください。");
         return;
       }
-      const apiKey = state.settings?.apiKey?.trim();
-      if (!apiKey) {
+      if (!state.settings?.apiKey?.trim()) {
         alert("先に「設定」タブでGemini APIキーを保存してください。");
         return;
       }
 
-      const model = state.settings?.model || "gemini-3.5-flash-lite";
       if (statusEl) statusEl.textContent = "URLからレシピページを取得中…";
+      let pageText = "";
 
       try {
-        // ブラウザのCORS制限を回避するため、テキスト抽出プロキシ経由で取得
-        const readerUrl = `https://r.jina.ai/${targetUrl}`;
-        const pageRes = await fetch(readerUrl);
-        if (!pageRes.ok) throw new Error("ページの取得に失敗しました");
-        const pageText = (await pageRes.text()).slice(0, 12000);
+        // 経路1: r.jina.ai
+        try {
+          const r1 = await fetch(`https://r.jina.ai/${targetUrl}`);
+          if (r1.ok) pageText = await r1.text();
+        } catch (_) {}
+
+        // 経路2: allorigins.win（HTMLからテキスト抽出）
+        if (!pageText || pageText.trim().length < 50) {
+          const r2 = await fetch(`https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`);
+          if (r2.ok) {
+            const html = await r2.text();
+            const doc = new DOMParser().parseFromString(html, "text/html");
+            doc.querySelectorAll("script, style, nav, footer, header").forEach(el => el.remove());
+            pageText = doc.body?.innerText || "";
+          }
+        }
+
+        if (!pageText || pageText.trim().length < 30) {
+          throw new Error("ページ本文を取得できませんでした");
+        }
 
         if (statusEl) statusEl.textContent = "AIで材料・手順を整理中…";
-        const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
-        const res = await fetch(geminiUrl, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{
-              parts: [{
-                text: `以下のレシピページのテキストから料理の情報を抽出し、次のJSON形式のみで返してください: {"name":"料理名","ingredients":"材料の箇条書き（改行区切り）","steps":"手順の箇条書き（番号付き・改行区切り）"}\n\n---\n${pageText}`
-              }]
-            }]
-          })
-        });
-        const data = await res.json();
-        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-        const jsonMatch = rawText.match(/\{[\s\S]*\}/);
-        if (!jsonMatch) throw new Error("JSONの抽出に失敗しました");
-        const parsed = JSON.parse(jsonMatch[0]);
-
-        document.getElementById("recipeNameInput").value = parsed.name || "";
-        document.getElementById("recipeIngredientsInput").value = parsed.ingredients || "";
-        const stepsText = parsed.steps ? `${parsed.steps}\n\n元URL: ${targetUrl}` : `元URL: ${targetUrl}`;
-        document.getElementById("recipeStepsInput").value = stepsText;
-
+        await parseRecipeTextWithAI(pageText, targetUrl);
         if (statusEl) statusEl.textContent = "URLから取り込み完了！内容を確認して「レシピを保存する」を押してください。";
       } catch (err) {
         console.error(err);
-        if (statusEl) statusEl.textContent = "URLからの自動取得に失敗しました。サイト側で制限されている可能性があるため、スクショ読み取りをお試しください。";
+        if (statusEl) statusEl.textContent = "URLからの自動取得に失敗しました。サイト側の制限の可能性があるため、下の「本文コピペ」または「スクショ読み取り」をお試しください。";
+      }
+    }
+
+    // ===== AI テキストコピペ解析 =====
+    async function extractRecipeFromText() {
+      const pasteEl = document.getElementById("recipePasteInput");
+      const rawText = (pasteEl?.value || "").trim();
+      const statusEl = document.getElementById("aiStatus");
+
+      if (!rawText) {
+        alert("先にレシピページの文章を貼り付けてください。");
+        return;
+      }
+      if (!state.settings?.apiKey?.trim()) {
+        alert("先に「設定」タブでGemini APIキーを保存してください。");
+        return;
+      }
+
+      if (statusEl) statusEl.textContent = "貼り付けた文章をAIで整理中…";
+      try {
+        const sourceUrl = (document.getElementById("recipeUrlInput")?.value || "").trim();
+        await parseRecipeTextWithAI(rawText, sourceUrl);
+        if (statusEl) statusEl.textContent = "解析完了！内容を確認して「レシピを保存する」を押してください。";
+      } catch (err) {
+        console.error(err);
+        if (statusEl) statusEl.textContent = "解析に失敗しました。APIキーやモデル名を確認してください。";
       }
     }
 
