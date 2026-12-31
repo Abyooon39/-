@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>毎日えいご</title>
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="毎日えいご" />
+  <meta name="theme-color" content="#3b82f6" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --safe-top: env(safe-area-inset-top);
+      --safe-bottom: env(safe-area-inset-bottom);
+    }
+    html, body {
+      overflow-x: hidden;
+      max-width: 100%;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", sans-serif;
+      background-color: #f0f7ff;
+      color: #1e293b;
+      padding-top: var(--safe-top);
+      padding-bottom: calc(76px + var(--safe-bottom));
+      -webkit-tap-highlight-color: transparent;
+    }
+    .bottom-nav {
+      padding-bottom: var(--safe-bottom);
+    }
+  </style>
+</head>
+<body class="min-h-screen">
+
+  <!-- ヘッダー -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-sky-100 px-4 py-3 flex items-center justify-between shadow-sm">
+    <h1 class="text-base font-bold text-sky-600 flex items-center gap-1.5">
+      <span>📘</span><span id="headerTitle">毎日えいご</span>
+    </h1>
+    <div class="flex items-center gap-2">
+      <span id="streakBadge" class="text-[11px] font-bold bg-sky-50 text-sky-700 border border-sky-200 px-2.5 py-1 rounded-full">🔥 0日連続</span>
+      <button type="button" onclick="openSettingsModal()" class="text-sm bg-slate-50 border border-slate-200 px-2.5 py-1 rounded-lg active:bg-slate-100" aria-label="設定">⚙️</button>
+    </div>
+  </header>
+
+  <main class="max-w-md mx-auto p-3 space-y-3 overflow-x-hidden">
+
+    <!-- ① 単語編 -->
+    <section id="view-words" class="space-y-3">
+      <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-sky-100 flex items-center justify-between gap-2">
+        <div>
+          <div class="text-xs font-bold text-sky-800">今日の復習</div>
+          <div id="wordStatsText" class="text-[11px] text-slate-500 mt-0.5">復習待ち 0語 / 全 0語</div>
+        </div>
+        <div class="flex gap-1.5">
+          <button type="button" onclick="openAddWordModal()" class="text-[11px] font-bold bg-sky-50 text-sky-700 border border-sky-200 px-2.5 py-1.5 rounded-xl active:bg-sky-100">＋追加</button>
+          <button type="button" onclick="generateWordsWithAI()" id="aiWordBtn" class="text-[11px] font-bold bg-sky-500 text-white px-2.5 py-1.5 rounded-xl active:bg-sky-600">✨ AI生成</button>
+        </div>
+      </div>
+
+      <!-- フラッシュカード -->
+      <div id="wordCardBox" class="bg-white rounded-3xl p-6 shadow-sm border border-sky-100 text-center space-y-4 min-h-[250px] flex flex-col justify-between">
+        <div class="flex items-center justify-between">
+          <span id="wordLevelBadge" class="text-[10px] font-bold bg-sky-50 text-sky-700 px-2 py-0.5 rounded-full">基本</span>
+          <button type="button" id="wordSpeakBtn" onclick="speakCurrentWord()" class="text-xs font-bold text-sky-600 bg-sky-50 border border-sky-200 px-2.5 py-1 rounded-full active:bg-sky-100">🔊 発音</button>
+        </div>
+        <div class="space-y-2 my-auto py-3" onclick="toggleWordAnswer()">
+          <div id="wordFront" class="text-3xl font-bold text-slate-900 tracking-tight break-words">Loading...</div>
+          <div id="wordPron" class="text-xs text-slate-400"></div>
+          <div id="wordBack" class="hidden pt-3 border-t border-sky-100 space-y-1.5">
+            <div id="wordMeaning" class="text-lg font-bold text-sky-700"></div>
+            <div id="wordExample" class="text-xs text-slate-600 leading-relaxed"></div>
+            <div id="wordExampleJa" class="text-[11px] text-slate-400"></div>
+          </div>
+          <div id="wordTapHint" class="text-[11px] text-sky-400 pt-2">タップして意味を表示</div>
+        </div>
+        <div id="wordActionRow" class="grid grid-cols-3 gap-2">
+          <button type="button" onclick="rateWord('again')" class="py-2.5 rounded-xl text-xs font-bold bg-rose-50 text-rose-600 border border-rose-200 active:bg-rose-100">忘れた</button>
+          <button type="button" onclick="rateWord('hard')" class="py-2.5 rounded-xl text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200 active:bg-amber-100">あいまい</button>
+          <button type="button" onclick="rateWord('good')" class="py-2.5 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 active:bg-emerald-100">覚えた</button>
+        </div>
+      </div>
+
+      <!-- 単語一覧トグル -->
+      <div class="bg-white rounded-2xl border border-sky-100 overflow-hidden shadow-sm">
+        <button type="button" onclick="toggleWordList()" class="w-full px-4 py-3 flex items-center justify-between text-xs font-bold text-slate-700 active:bg-sky-50">
+          <span>📋 マイ単語帳一覧</span>
+          <span id="wordListArrow">▼</span>
+        </button>
+        <div id="wordListContainer" class="hidden divide-y divide-slate-100 max-h-64 overflow-y-auto"></div>
+      </div>
+    </section>
+
+    <!-- ② 英文法編（穴埋め4択） -->
+    <section id="view-grammar" class="hidden space-y-3">
+      <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-sky-100 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5">
+          <select id="grammarLevel" onchange="renderGrammarQuestion()" class="text-xs font-bold bg-sky-50 text-sky-800 border border-sky-200 rounded-lg px-2 py-1.5 focus:outline-none">
+            <option value="all">全レベル</option>
+            <option value="初級">初級</option>
+            <option value="中級">中級</option>
+            <option value="上級">上級</option>
+          </select>
+          <span id="grammarScoreText" class="text-[11px] font-bold text-slate-500">正答 0/0</span>
+        </div>
+        <button type="button" onclick="generateGrammarWithAI()" id="aiGrammarBtn" class="text-[11px] font-bold bg-sky-500 text-white px-2.5 py-1.5 rounded-xl active:bg-sky-600">✨ 新しい問題</button>
+      </div>
+
+      <div class="bg-white rounded-3xl p-5 shadow-sm border border-sky-100 space-y-4">
+        <div class="flex items-center justify-between">
+          <span id="grammarTag" class="text-[10px] font-bold bg-sky-50 text-sky-700 px-2.5 py-0.5 rounded-full">文法</span>
+          <button type="button" onclick="speakGrammarSentence()" class="text-xs font-bold text-sky-600 bg-sky-50 border border-sky-200 px-2.5 py-1 rounded-full active:bg-sky-100">🔊 読み上げ</button>
+        </div>
+        <div id="grammarQuestionText" class="text-base font-bold text-slate-900 leading-relaxed"></div>
+        <div id="grammarChoices" class="grid grid-cols-1 gap-2"></div>
+        <div id="grammarExplanation" class="hidden rounded-2xl p-3.5 text-xs leading-relaxed border"></div>
+        <button type="button" id="grammarNextBtn" onclick="nextGrammarQuestion()" class="hidden w-full bg-sky-500 text-white text-xs font-bold py-3 rounded-xl active:bg-sky-600">次の問題へ →</button>
+      </div>
+    </section>
+
+    <!-- ③ 日常会話フレーズ編 -->
+    <section id="view-phrases" class="hidden space-y-3">
+      <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-sky-100 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="text-xs font-bold text-sky-800">シーン別フレーズ</div>
+          <button type="button" onclick="generatePhrasesWithAI()" id="aiPhraseBtn" class="text-[11px] font-bold bg-sky-500 text-white px-2.5 py-1.5 rounded-xl active:bg-sky-600">✨ AIで追加</button>
+        </div>
+        <div class="flex gap-1.5 overflow-x-auto pb-0.5" id="phraseCategoryBar"></div>
+        <div class="flex gap-1.5">
+          <input id="phrasePromptInput" type="text" placeholder="例：美容室で注文するとき、電話を切るとき…" class="flex-1 min-w-0 border border-slate-200 bg-slate-50 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-sky-300" />
+        </div>
+      </div>
+      <div id="phrasesContainer" class="space-y-2.5"></div>
+    </section>
+
+    <!-- ④ Geminiと英語対話編 -->
+    <section id="view-chat" class="hidden flex flex-col gap-2.5">
+      <div class="bg-white rounded-2xl p-3 shadow-sm border border-sky-100 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <div class="text-xs font-bold text-sky-800">ロールプレイ相手</div>
+          <button type="button" onclick="clearChat()" class="text-[11px] text-slate-400 border border-slate-200 px-2 py-0.5 rounded-lg active:bg-slate-50">履歴クリア</button>
+        </div>
+        <div class="flex gap-1.5 overflow-x-auto pb-0.5" id="roleBar"></div>
+      </div>
+
+      <div id="chatMessages" class="space-y-2.5 min-h-[260px]"></div>
+
+      <div class="bg-white rounded-2xl p-2 shadow-sm border border-sky-200 flex items-end gap-2">
+        <textarea id="chatInput" rows="2" placeholder="英語で返信してみよう（日本語混ぜてもOK）" class="flex-1 min-w-0 text-sm px-2 py-1 focus:outline-none resize-none"></textarea>
+        <button type="button" id="chatSendBtn" onclick="sendChat()" class="bg-sky-500 text-white text-xs font-bold px-3.5 py-2.5 rounded-xl active:bg-sky-600 shrink-0">送信</button>
+      </div>
+    </section>
+
+    <!-- ⑤ 1行英作文 -->
+    <section id="view-writing" class="hidden space-y-3">
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-sky-100 space-y-3">
+        <div class="flex items-center justify-between">
+          <div class="text-xs font-bold text-sky-800">✍️ 1行英作文チャレンジ</div>
+          <button type="button" onclick="nextWritingPrompt()" class="text-[11px] font-bold text-sky-600 bg-sky-50 border border-sky-200 px-2.5 py-1 rounded-full active:bg-sky-100">お題を変更</button>
+        </div>
+        <div class="bg-sky-50 border border-sky-100 rounded-xl p-3 space-y-1">
+          <div class="text-[10px] font-bold text-sky-600">今日のお題</div>
+          <div id="writingPromptText" class="text-sm font-bold text-slate-800"></div>
+        </div>
+        <textarea id="writingInput" rows="3" placeholder="英語で1〜2文書いてみよう…" class="w-full border border-slate-200 rounded-xl p-3 text-sm focus:outline-none focus:ring-2 focus:ring-sky-300"></textarea>
+        <button type="button" id="writingCheckBtn" onclick="checkWriting()" class="w-full bg-sky-500 text-white text-xs font-bold py-3 rounded-xl shadow-sm active:bg-sky-600">✨ AIに添削してもらう</button>
+      </div>
+
+      <div id="writingResultCard" class="hidden bg-white rounded-2xl p-4 shadow-sm border border-sky-100 space-y-2.5"></div>
+
+      <div class="space-y-2">
+        <div class="text-xs font-bold text-slate-600 px-1">添削履歴</div>
+        <div id="writingHistoryContainer" class="space-y-2"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 単語追加モーダル -->
+  <div id="addWordModal" class="hidden fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center">
+    <div class="bg-white w-full max-w-md rounded-t-2xl sm:rounded-2xl overflow-hidden shadow-xl">
+      <div class="px-4 py-3 border-b border-sky-100 bg-sky-50 flex items-center justify-between">
+        <h3 class="font-bold text-sky-800 text-sm">＋ 単語を手動で追加</h3>
+        <button type="button" onclick="closeAddWordModal()" class="text-sky-700 text-xl font-bold px-2">×</button>
+      </div>
+      <div class="p-4 space-y-2.5">
+        <input id="newWordEn" type="text" placeholder="英単語（例：recommend）" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-300" />
+        <input id="newWordJa" type="text" placeholder="意味（例：おすすめする）" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-300" />
+        <input id="newWordEx" type="text" placeholder="例文（任意）" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-300" />
+        <input id="newWordExJa" type="text" placeholder="例文の訳（任意）" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-300" />
+        <button type="button" onclick="saveNewWord()" class="w-full bg-sky-500 text-white text-sm font-bold py-2.5 rounded-xl active:bg-sky-600">保存する</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 設定モーダル -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center">
+    <div class="bg-white w-full max-w-md rounded-t-2xl sm:rounded-2xl max-h-[85vh] overflow-y-auto shadow-xl">
+      <div class="px-4 py-3 border-b border-sky-100 bg-sky-50 flex items-center justify-between">
+        <h3 class="font-bold text-sky-800 text-sm">⚙️ 設定・バックアップ</h3>
+        <button type="button" onclick="closeSettingsModal()" class="text-sky-700 text-xl font-bold px-2">×</button>
+      </div>
+      <div class="p-4 space-y-4">
+        <div class="space-y-2">
+          <div class="text-xs font-bold text-slate-700">🤖 Gemini API設定</div>
+          <p class="text-[11px] text-slate-500 leading-relaxed">
+            AI生成・添削・自由対話に使います。キーはこの端末内（LocalStorage）にのみ保存されます。未設定でも内蔵サンプルで全タブを試せます。
+          </p>
+          <input id="apiKeyInput" type="password" placeholder="AIza..." class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-300" />
+          <select id="modelSelect" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-300">
+            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite（高速・推奨）</option>
+            <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite</option>
+            <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+          </select>
+          <button type="button" onclick="saveSettings()" class="w-full bg-sky-500 text-white text-xs font-bold py-2.5 rounded-xl active:bg-sky-600">設定を保存</button>
+        </div>
+        <div class="border-t border-slate-100 pt-3 space-y-2">
+          <div class="text-xs font-bold text-slate-700">💾 データのバックアップ・復元</div>
+          <div class="flex gap-2">
+            <button type="button" onclick="exportData()" class="flex-1 bg-sky-50 text-sky-700 border border-sky-200 text-xs font-bold py-2 rounded-xl">書き出し</button>
+            <label class="flex-1 text-center bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold py-2 rounded-xl cursor-pointer">
+              復元
+              <input type="file" accept=".json,application/json" class="hidden" onchange="importData(event)" />
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 下部タブナビゲーション -->
+  <nav class="bottom-nav fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur border-t border-sky-100 flex justify-around items-center">
+    <button id="tab-words" type="button" onclick="switchTab('words')" class="flex-1 py-2.5 flex flex-col items-center text-sky-500">
+      <span class="text-lg leading-none">🗂</span><span class="text-[10px] font-bold mt-1">単語</span>
+    </button>
+    <button id="tab-grammar" type="button" onclick="switchTab('grammar')" class="flex-1 py-2.5 flex flex-col items-center text-slate-400">
+      <span class="text-lg leading-none">✏️</span><span class="text-[10px] font-bold mt-1">文法</span>
+    </button>
+    <button id="tab-phrases" type="button" onclick="switchTab('phrases')" class="flex-1 py-2.5 flex flex-col items-center text-slate-400">
+      <span class="text-lg leading-none">💬</span><span class="text-[10px] font-bold mt-1">フレーズ</span>
+    </button>
+    <button id="tab-chat" type="button" onclick="switchTab('chat')" class="flex-1 py-2.5 flex flex-col items-center text-slate-400">
+      <span class="text-lg leading-none">🤖</span><span class="text-[10px] font-bold mt-1">AI対話</span>
+    </button>
+    <button id="tab-writing" type="button" onclick="switchTab('writing')" class="flex-1 py-2.5 flex flex-col items-center text-slate-400">
+      <span class="text-lg leading-none">📝</span><span class="text-[10px] font-bold mt-1">英作文</span>
+    </button>
+  </nav>
+
+  <script>
+    const STORAGE_KEY = "mainichi_eigo_v1";
+
+    const DEFAULT_WORDS = [
+      { id: "w1", en: "recommend", pron: "/ˌrek.əˈmend/", ja: "おすすめする", ex: "What do you recommend here?", exJa: "ここでおすすめは何ですか？", level: "基本", nextDue: 0, interval: 1 },
+      { id: "w2", en: "convenient", pron: "/kənˈviː.njənt/", ja: "便利な、都合がよい", ex: "This station is very convenient.", exJa: "この駅はとても便利です。", level: "基本", nextDue: 0, interval: 1 },
+      { id: "w3", en: "available", pron: "/əˈveɪ.lə.bəl/", ja: "利用できる、手が空いている", ex: "Are you available tomorrow?", exJa: "明日は空いていますか？", level: "基本", nextDue: 0, interval: 1 },
+      { id: "w4", en: "apologize", pron: "/əˈpɒl.ə.dʒaɪz/", ja: "謝る", ex: "I apologize for the delay.", exJa: "遅れて申し訳ありません。", level: "中級", nextDue: 0, interval: 1 },
+      { id: "w5", en: "definitely", pron: "/ˈdef.ɪ.nət.li/", ja: "絶対に、間違いなく", ex: "I'll definitely try it.", exJa: "絶対に試してみます。", level: "日常", nextDue: 0, interval: 1 }
+    ];
+
+    const DEFAULT_GRAMMAR = [
+      { id: "g1", level: "初級", tag: "前置詞", q: "I'll meet you ___ the station at 5.", choices: ["at", "on", "to", "for"], answer: 0, exp: "駅などの「地点」を表すときは前置詞 at を使います。" },
+      { id: "g2", level: "初級", tag: "時制", q: "She ___ to Tokyo yesterday.", choices: ["go", "goes", "went", "gone"], answer: 2, exp: "yesterday（昨日）があるので、go の過去形 went が正解です。" },
+      { id: "g3", level: "中級", tag: "動名詞・不定詞", q: "I'm looking forward to ___ you again.", choices: ["see", "seeing", "saw", "seen"], answer: 1, exp: "look forward to の to は前置詞なので、後ろは動名詞（-ing）になります。" },
+      { id: "g4", level: "中級", tag: "助動詞", q: "You ___ worry about it. Everything is fine.", choices: ["don't have to", "mustn't", "can't", "won't"], answer: 0, exp: "「心配しなくてもいい（不必要）」は don't have to です。mustn't は禁止になります。" },
+      { id: "g5", level: "上級", tag: "仮定法", q: "If I ___ more time, I would learn French.", choices: ["have", "had", "will have", "am having"], answer: 1, exp: "現在の事実に反する仮定法過去なので、if 節は過去形 had を使います。" }
+    ];
+
+    const DEFAULT_PHRASES = [
+      { id: "p1", cat: "カフェ", ja: "アイスコーヒーを1つください", polite: "Could I have an iced coffee, please?", normal: "Can I get an iced coffee?", casual: "Iced coffee, please." },
+      { id: "p2", cat: "旅行", ja: "写真を撮ってもらえますか？", polite: "Would you mind taking a photo of us?", normal: "Could you take a picture for us?", casual: "Can you take a quick photo?" },
+      { id: "p3", cat: "仕事", ja: "確認して折り返します", polite: "Let me check and get back to you.", normal: "I'll check and let you know.", casual: "Let me check first." },
+      { id: "p4", cat: "雑談", ja: "最近は忙しいですか？", polite: "Have you been keeping busy lately?", normal: "Have you been busy lately?", casual: "Busy these days?" }
+    ];
+
+    const ROLES = [
+      { id: "cafe", label: "☕ カフェ店員", intro: "Hi there! Welcome to Blue Cup Cafe. What can I get for you today?" },
+      { id: "airport", label: "✈️ 空港スタッフ", intro: "Hello! May I see your passport and ticket, please?" },
+      { id: "friend", label: "😊 友達と雑談", intro: "Hey! How's your day going? Did you do anything fun lately?" },
+      { id: "hotel", label: "🏨 ホテル受付", intro: "Good evening! Welcome. Do you have a reservation with us?" }
+    ];
+
+    const WRITING_PROMPTS = [
+      "今日いちばん美味しかった食べ物や飲み物について",
+      "今週末にやってみたいこと",
+      "最近ハマっていることや趣味",
+      "朝起きてから最初にしたこと",
+      "次に行ってみたい旅行先とその理由"
+    ];
+
+    let state = {
+      words: DEFAULT_WORDS,
+      grammar: DEFAULT_GRAMMAR,
+      phrases: DEFAULT_PHRASES,
+      chat: { cafe: [{ role: "model", text: ROLES[0].intro, tip: "" }] },
+      writingHistory: [],
+      stats: { streak: 0, lastDate: "", gCorrect: 0, gTotal: 0 },
+      settings: { apiKey: "", model: "gemini-3.5-flash-lite" }
+    };
+
+    let currentTab = "words";
+    let currentWordIdx = 0;
+    let wordAnswerShown = false;
+    let grammarIdx = 0;
+    let grammarAnswered = false;
+    let selectedPhraseCat = "すべて";
+    let currentRole = "cafe";
+    let writingPromptIdx = 0;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const p = JSON.parse(raw);
+          state.words = Array.isArray(p.words) && p.words.length ? p.words : DEFAULT_WORDS;
+          state.grammar = Array.isArray(p.grammar) && p.grammar.length ? p.grammar : DEFAULT_GRAMMAR;
+          state.phrases = Array.isArray(p.phrases) && p.phrases.length ? p.phrases : DEFAULT_PHRASES;
+          state.chat = p.chat || state.chat;
+          state.writingHistory = Array.isArray(p.writingHistory) ? p.writingHistory : [];
+          state.stats = { ...state.stats, ...(p.stats || {}) };
+          state.settings = { ...state.settings, ...(p.settings || {}) };
+        }
+      } catch (e) { console.error(e); }
+    }
+    function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+
+    function markStudiedToday() {
+      const today = new Date().toISOString().slice(0, 10);
+      if (state.stats.lastDate === today) return;
+      const y = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+      state.stats.streak = state.stats.lastDate === y ? (state.stats.streak || 0) + 1 : 1;
+      state.stats.lastDate = today;
+      document.getElementById("streakBadge").textContent = `🔥 ${state.stats.streak}日連続`;
+      saveState();
+    }
+
+    function speakText(text) {
+      if (!("speechSynthesis" in window)) return;
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = "en-US";
+      u.rate = 0.92;
+      window.speechSynthesis.speak(u);
+    }
+
+    function switchTab(tab) {
+      currentTab = tab;
+      ["words", "grammar", "phrases", "chat", "writing"].forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle("hidden", t !== tab);
+        const btn = document.getElementById(`tab-${t}`);
+        btn.classList.toggle("text-sky-500", t === tab);
+        btn.classList.toggle("text-slate-400", t !== tab);
+      });
+      if (tab === "words") renderWordView();
+      if (tab === "grammar") renderGrammarQuestion();
+      if (tab === "phrases") renderPhrasesView();
+      if (tab === "chat") renderChatView();
+      if (tab === "writing") renderWritingView();
+    }
+
+    async function callGemini(prompt, systemText = "") {
+      const apiKey = state.settings?.apiKey?.trim();
+      if (!apiKey) throw new Error("NO_KEY");
+      const model = state.settings?.model || "gemini-3.5-flash-lite";
+      const body = { contents: [{ parts: [{ text: prompt }] }] };
+      if (systemText) body.system_instruction = { parts: [{ text: systemText }] };
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+      const data = await res.json();
+      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!text) throw new Error("API_ERROR");
+      return text.trim();
+    }
+
+    // ===== ① 単語編 =====
+    function getDueWords() {
+      const now = Date.now();
+      const due = state.words.filter(w => (w.nextDue || 0) <= now);
+      return due.length ? due : state.words;
+    }
+    function renderWordView() {
+      const now = Date.now();
+      const dueCount = state.words.filter(w => (w.nextDue || 0) <= now).length;
+      document.getElementById("wordStatsText").textContent = `復習待ち ${dueCount}語 / 全 ${state.words.length}語`;
+      const pool = getDueWords();
+      if (currentWordIdx >= pool.length) currentWordIdx = 0;
+      const w = pool[currentWordIdx];
+      wordAnswerShown = false;
+      document.getElementById("wordLevelBadge").textContent = w.level || "基本";
+      document.getElementById("wordFront").textContent = w.en;
+      document.getElementById("wordPron").textContent = w.pron || "";
+      document.getElementById("wordMeaning").textContent = w.ja;
+      document.getElementById("wordExample").textContent = w.ex || "";
+      document.getElementById("wordExampleJa").textContent = w.exJa || "";
+      document.getElementById("wordBack").classList.add("hidden");
+      document.getElementById("wordTapHint").classList.remove("hidden");
+      renderWordList();
+    }
+    function toggleWordAnswer() {
+      wordAnswerShown = !wordAnswerShown;
+      document.getElementById("wordBack").classList.toggle("hidden", !wordAnswerShown);
+      document.getElementById("wordTapHint").classList.toggle("hidden", wordAnswerShown);
+    }
+    function speakCurrentWord() {
+      const w = getDueWords()[currentWordIdx];
+      if (w) speakText(w.en);
+    }
+    function rateWord(rating) {
+      const pool = getDueWords();
+      const w = pool[currentWordIdx];
+      if (!w) return;
+      const target = state.words.find(x => x.id === w.id);
+      if (target) {
+        const day = 86400000;
+        if (rating === "again") { target.interval = 0.5; target.nextDue = Date.now() + 600000; }
+        else if (rating === "hard") { target.interval = Math.max(1, (target.interval || 1)); target.nextDue = Date.now() + target.interval * day; }
+        else { target.interval = Math.min(30, (target.interval || 1) * 2.2); target.nextDue = Date.now() + target.interval * day; }
+      }
+      markStudiedToday();
+      saveState();
+      currentWordIdx += 1;
+      renderWordView();
+    }
+    function toggleWordList() {
+      const el = document.getElementById("wordListContainer");
+      const hidden = el.classList.toggle("hidden");
+      document.getElementById("wordListArrow").textContent = hidden ? "▼" : "▲";
+    }
+    function renderWordList() {
+      const el = document.getElementById("wordListContainer");
+      el.innerHTML = state.words.map(w => `
+        <div class="px-4 py-2.5 flex items-center justify-between gap-2 text-xs">
+          <div class="min-w-0">
+            <div class="font-bold text-slate-800">${escapeHtml(w.en)}</div>
+            <div class="text-slate-500 truncate">${escapeHtml(w.ja)}</div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button type="button" onclick="speakText('${escapeJs(w.en)}')" class="text-sky-500 font-bold">🔊</button>
+            <button type="button" onclick="deleteWord('${w.id}')" class="text-rose-400 font-bold">削除</button>
+          </div>
+        </div>
+      `).join("");
+    }
+    function deleteWord(id) {
+      if (state.words.length <= 1) return;
+      state.words = state.words.filter(w => w.id !== id);
+      saveState();
+      renderWordView();
+    }
+    function openAddWordModal() { document.getElementById("addWordModal").classList.remove("hidden"); }
+    function closeAddWordModal() { document.getElementById("addWordModal").classList.add("hidden"); }
+    function saveNewWord() {
+      const en = document.getElementById("newWordEn").value.trim();
+      const ja = document.getElementById("newWordJa").value.trim();
+      if (!en || !ja) { alert("英単語と意味を入力してください"); return; }
+      state.words.unshift({
+        id: "w_" + Date.now(), en, pron: "", ja,
+        ex: document.getElementById("newWordEx").value.trim(),
+        exJa: document.getElementById("newWordExJa").value.trim(),
+        level: "マイ単語", nextDue: 0, interval: 1
+      });
+      ["newWordEn", "newWordJa", "newWordEx", "newWordExJa"].forEach(id => document.getElementById(id).value = "");
+      saveState(); closeAddWordModal(); renderWordView();
+    }
+    async function generateWordsWithAI() {
+      const btn = document.getElementById("aiWordBtn");
+      btn.disabled = true; btn.textContent = "作成中…";
+      try {
+        const text = await callGemini(`日本人が日常会話でよく使う英単語を5つ生成してください。既存と被らないようにしてください。
+既存：${state.words.slice(0, 30).map(w => w.en).join(", ")}
+出力はJSON配列のみ：
+[{"en":"word","pron":"/wɜːrd/","ja":"意味","ex":"Short example sentence.","exJa":"例文の訳","level":"日常"}]`);
+        const m = text.match(/\[[\s\S]*\]/);
+        const arr = JSON.parse(m[0]);
+        arr.forEach(item => {
+          if (item.en && item.ja) state.words.unshift({ id: "w_" + Date.now() + Math.random().toString(36).slice(2, 5), ...item, nextDue: 0, interval: 1 });
+        });
+        saveState(); currentWordIdx = 0; renderWordView();
+        alert(`${arr.length}語を追加しました！`);
+      } catch (e) {
+        alert(e.message === "NO_KEY" ? "右上の⚙️設定でGemini APIキーを保存するとAI生成が使えます。" : "生成に失敗しました。");
+      } finally { btn.disabled = false; btn.textContent = "✨ AI生成"; }
+    }
+
+    // ===== ② 英文法編 =====
+    function getFilteredGrammar() {
+      const lv = document.getElementById("grammarLevel").value;
+      const list = lv === "all" ? state.grammar : state.grammar.filter(g => g.level === lv);
+      return list.length ? list : state.grammar;
+    }
+    function renderGrammarQuestion() {
+      const list = getFilteredGrammar();
+      if (grammarIdx >= list.length) grammarIdx = 0;
+      const g = list[grammarIdx];
+      grammarAnswered = false;
+      document.getElementById("grammarScoreText").textContent = `正答 ${state.stats.gCorrect}/${state.stats.gTotal}`;
+      document.getElementById("grammarTag").textContent = `${g.level}・${g.tag}`;
+      document.getElementById("grammarQuestionText").textContent = g.q;
+      document.getElementById("grammarExplanation").classList.add("hidden");
+      document.getElementById("grammarNextBtn").classList.add("hidden");
+      document.getElementById("grammarChoices").innerHTML = g.choices.map((c, i) =>
+        `<button type="button" onclick="answerGrammar(${i})" id="gc_${i}" class="w-full text-left px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold text-slate-800 active:bg-sky-50">${String.fromCharCode(65 + i)}. ${escapeHtml(c)}</button>`
+      ).join("");
+    }
+    function answerGrammar(i) {
+      if (grammarAnswered) return;
+      grammarAnswered = true;
+      const g = getFilteredGrammar()[grammarIdx];
+      const ok = i === g.answer;
+      state.stats.gTotal += 1;
+      if (ok) state.stats.gCorrect += 1;
+      markStudiedToday(); saveState();
+      document.getElementById("grammarScoreText").textContent = `正答 ${state.stats.gCorrect}/${state.stats.gTotal}`;
+      g.choices.forEach((_, idx) => {
+        const btn = document.getElementById(`gc_${idx}`);
+        if (idx === g.answer) btn.className = "w-full text-left px-4 py-3 rounded-xl border border-emerald-400 bg-emerald-50 text-sm font-bold text-emerald-800";
+        else if (idx === i) btn.className = "w-full text-left px-4 py-3 rounded-xl border border-rose-300 bg-rose-50 text-sm font-bold text-rose-700";
+      });
+      const exp = document.getElementById("grammarExplanation");
+      exp.className = `rounded-2xl p-3.5 text-xs leading-relaxed border ${ok ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-rose-50 border-rose-200 text-rose-900"}`;
+      exp.innerHTML = `<div class="font-bold mb-1">${ok ? "🎉 正解！" : "惜しい！"} 正解：${escapeHtml(g.choices[g.answer])}</div><div>${escapeHtml(g.exp)}</div>`;
+      exp.classList.remove("hidden");
+      document.getElementById("grammarNextBtn").classList.remove("hidden");
+    }
+    function nextGrammarQuestion() { grammarIdx += 1; renderGrammarQuestion(); }
+    function speakGrammarSentence() {
+      const g = getFilteredGrammar()[grammarIdx];
+      if (!g) return;
+      speakText(grammarAnswered ? g.q.replace("___", g.choices[g.answer]) : g.q.replace("___", "blank"));
+    }
+    async function generateGrammarWithAI() {
+      const btn = document.getElementById("aiGrammarBtn");
+      const lv = document.getElementById("grammarLevel").value === "all" ? "初級〜中級" : document.getElementById("grammarLevel").value;
+      btn.disabled = true; btn.textContent = "生成中…";
+      try {
+        const text = await callGemini(`英文法の4択穴埋め問題を3問作成してください（レベル：${lv}）。
+出力はJSON配列のみ：
+[{"level":"初級","tag":"前置詞","q":"He is good ___ soccer.","choices":["at","in","on","for"],"answer":0,"exp":"解説"}]`);
+        const m = text.match(/\[[\s\S]*\]/);
+        const arr = JSON.parse(m[0]);
+        state.grammar.unshift(...arr.map(x => ({ id: "g_" + Date.now() + Math.random().toString(36).slice(2, 5), ...x })));
+        grammarIdx = 0; saveState(); renderGrammarQuestion();
+      } catch (e) {
+        alert(e.message === "NO_KEY" ? "⚙️設定でGemini APIキーを保存すると新しい問題を生成できます。" : "問題生成に失敗しました。");
+      } finally { btn.disabled = false; btn.textContent = "✨ 新しい問題"; }
+    }
+
+    // ===== ③ 日常会話フレーズ編 =====
+    function renderPhrasesView() {
+      const cats = ["すべて", ...new Set(state.phrases.map(p => p.cat))];
+      document.getElementById("phraseCategoryBar").innerHTML = cats.map(c =>
+        `<button type="button" onclick="selectPhraseCat('${escapeJs(c)}')" class="text-[11px] font-bold px-3 py-1 rounded-full border shrink-0 ${selectedPhraseCat === c ? "bg-sky-500 text-white border-sky-500" : "bg-white text-sky-700 border-sky-200"}">${escapeHtml(c)}</button>`
+      ).join("");
+      const list = selectedPhraseCat === "すべて" ? state.phrases : state.phrases.filter(p => p.cat === selectedPhraseCat);
+      document.getElementById("phrasesContainer").innerHTML = list.map(p => `
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-sky-100 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[10px] font-bold bg-sky-50 text-sky-700 px-2 py-0.5 rounded-full">${escapeHtml(p.cat)}</span>
+            <button type="button" onclick="savePhraseToWords('${p.id}')" class="text-[10px] font-bold text-sky-600 border border-sky-200 px-2 py-0.5 rounded-full active:bg-sky-50">＋単語帳へ</button>
+          </div>
+          <div class="text-sm font-bold text-slate-900">${escapeHtml(p.ja)}</div>
+          <div class="space-y-1.5 text-xs">
+            <div class="flex items-start justify-between gap-2 bg-sky-50/60 p-2 rounded-xl">
+              <div><span class="font-bold text-sky-700">丁寧：</span>${escapeHtml(p.polite)}</div>
+              <button type="button" onclick="speakText('${escapeJs(p.polite)}')" class="shrink-0">🔊</button>
+            </div>
+            <div class="flex items-start justify-between gap-2 bg-slate-50 p-2 rounded-xl">
+              <div><span class="font-bold text-slate-600">普通：</span>${escapeHtml(p.normal)}</div>
+              <button type="button" onclick="speakText('${escapeJs(p.normal)}')" class="shrink-0">🔊</button>
+            </div>
+            <div class="flex items-start justify-between gap-2 bg-emerald-50/60 p-2 rounded-xl">
+              <div><span class="font-bold text-emerald-700">気軽：</span>${escapeHtml(p.casual)}</div>
+              <button type="button" onclick="speakText('${escapeJs(p.casual)}')" class="shrink-0">🔊</button>
+            </div>
+          </div>
+        </div>
+      `).join("");
+    }
+    function selectPhraseCat(c) { selectedPhraseCat = c; renderPhrasesView(); }
+    function savePhraseToWords(id) {
+      const p = state.phrases.find(x => x.id === id);
+      if (!p) return;
+      state.words.unshift({ id: "w_" + Date.now(), en: p.normal, pron: "", ja: p.ja, ex: p.polite, exJa: "（丁寧表現）", level: p.cat, nextDue: 0, interval: 1 });
+      saveState(); alert("単語帳に保存しました！");
+    }
+    async function generatePhrasesWithAI() {
+      const scene = document.getElementById("phrasePromptInput").value.trim() || "日常でよく使う便利な表現";
+      const btn = document.getElementById("aiPhraseBtn");
+      btn.disabled = true; btn.textContent = "追加中…";
+      try {
+        const text = await callGemini(`シーン「${scene}」で使える日常英会話フレーズを2つ、丁寧・普通・カジュアルの3パターンで作成してください。
+出力はJSON配列のみ：
+[{"cat":"${scene.slice(0,8)}","ja":"日本語","polite":"...","normal":"...","casual":"..."}]`);
+        const m = text.match(/\[[\s\S]*\]/);
+        const arr = JSON.parse(m[0]);
+        state.phrases.unshift(...arr.map(x => ({ id: "p_" + Date.now() + Math.random().toString(36).slice(2, 5), ...x })));
+        document.getElementById("phrasePromptInput").value = "";
+        selectedPhraseCat = "すべて"; saveState(); renderPhrasesView();
+      } catch (e) {
+        alert(e.message === "NO_KEY" ? "⚙️設定でGemini APIキーを保存するとシーン別に生成できます。" : "生成に失敗しました。");
+      } finally { btn.disabled = false; btn.textContent = "✨ AIで追加"; }
+    }
+
+    // ===== ④ Geminiと英語対話編 =====
+    function renderChatView() {
+      document.getElementById("roleBar").innerHTML = ROLES.map(r =>
+        `<button type="button" onclick="selectRole('${r.id}')" class="text-[11px] font-bold px-3 py-1.5 rounded-full border shrink-0 ${currentRole === r.id ? "bg-sky-500 text-white border-sky-500" : "bg-white text-slate-600 border-sky-200"}">${r.label}</button>`
+      ).join("");
+      if (!state.chat[currentRole] || !state.chat[currentRole].length) {
+        const r = ROLES.find(x => x.id === currentRole);
+        state.chat[currentRole] = [{ role: "model", text: r.intro, tip: "" }];
+      }
+      document.getElementById("chatMessages").innerHTML = state.chat[currentRole].map(m => {
+        if (m.role === "user") {
+          return `<div class="flex justify-end"><div class="max-w-[85%] bg-sky-500 text-white text-sm rounded-2xl rounded-br-sm px-3.5 py-2.5 shadow-sm whitespace-pre-wrap break-words">${escapeHtml(m.text)}</div></div>`;
+        }
+        return `<div class="flex flex-col items-start gap-1">
+          <div class="max-w-[90%] bg-white border border-sky-100 text-slate-800 text-sm rounded-2xl rounded-bl-sm px-3.5 py-2.5 shadow-sm space-y-1.5">
+            <div class="flex items-start justify-between gap-2">
+              <div class="whitespace-pre-wrap break-words">${escapeHtml(m.text)}</div>
+              <button type="button" onclick="speakText('${escapeJs(m.text)}')" class="shrink-0 text-xs">🔊</button>
+            </div>
+            ${m.tip ? `<div class="text-[11px] text-sky-700 bg-sky-50 rounded-lg px-2.5 py-1.5 border border-sky-100">💡 ${escapeHtml(m.tip)}</div>` : ""}
+          </div>
+        </div>`;
+      }).join("");
+    }
+    function selectRole(id) { currentRole = id; renderChatView(); }
+    function clearChat() {
+      const r = ROLES.find(x => x.id === currentRole);
+      state.chat[currentRole] = [{ role: "model", text: r.intro, tip: "" }];
+      saveState(); renderChatView();
+    }
+    async function sendChat() {
+      const input = document.getElementById("chatInput");
+      const text = input.value.trim();
+      if (!text) return;
+      const btn = document.getElementById("chatSendBtn");
+      state.chat[currentRole].push({ role: "user", text });
+      input.value = ""; markStudiedToday(); saveState(); renderChatView();
+      btn.disabled = true;
+      try {
+        const r = ROLES.find(x => x.id === currentRole);
+        const hist = state.chat[currentRole].slice(-6).map(m => `${m.role === "user" ? "User" : "Partner"}: ${m.text}`).join("\n");
+        const raw = await callGemini(`あなたは「${r.label}」です。自然な英語（1〜2文）で会話を続けてください。またユーザーの直前の発言に対する短いアドバイスや自然な言い換えを日本語で1行添えてください。
+出力はJSONのみ：{"reply":"英語の返信","tip":"日本語のワンポイント"}
+
+会話履歴：
+${hist}`);
+        const m = raw.match(/\{[\s\S]*\}/);
+        const p = m ? JSON.parse(m[0]) : { reply: raw, tip: "" };
+        state.chat[currentRole].push({ role: "model", text: p.reply, tip: p.tip || "" });
+      } catch (e) {
+        state.chat[currentRole].push({
+          role: "model",
+          text: "Sounds great! Could you tell me a little more?",
+          tip: e.message === "NO_KEY" ? "※お試し応答です。⚙️設定にGemini APIキーを入れると本当のAI会話になります。" : "通信エラーが発生しました。"
+        });
+      } finally {
+        saveState(); renderChatView(); btn.disabled = false;
+        window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+      }
+    }
+
+    // ===== ⑤ 1行英作文 =====
+    function renderWritingView() {
+      document.getElementById("writingPromptText").textContent = WRITING_PROMPTS[writingPromptIdx];
+      document.getElementById("writingHistoryContainer").innerHTML = state.writingHistory.slice(0, 10).map(h => `
+        <div class="bg-white rounded-2xl p-3 border border-sky-100 text-xs space-y-1">
+          <div class="text-slate-400">自分：${escapeHtml(h.original)}</div>
+          <div class="font-bold text-sky-700">添削：${escapeHtml(h.corrected)}</div>
+          <div class="text-slate-600">${escapeHtml(h.note)}</div>
+        </div>
+      `).join("") || `<div class="text-center text-xs text-slate-400 py-4">まだ添削履歴はありません</div>`;
+    }
+    function nextWritingPrompt() { writingPromptIdx = (writingPromptIdx + 1) % WRITING_PROMPTS.length; renderWritingView(); }
+    async function checkWriting() {
+      const original = document.getElementById("writingInput").value.trim();
+      if (!original) return;
+      const btn = document.getElementById("writingCheckBtn");
+      const box = document.getElementById("writingResultCard");
+      btn.disabled = true; btn.textContent = "添削中…";
+      try {
+        const raw = await callGemini(`以下の英文を添削し、より自然でネイティブっぽい言い換えと、日本語での分かりやすい解説（1〜2文）を返してください。
+お題：${WRITING_PROMPTS[writingPromptIdx]}
+ユーザーの英文：${original}
+出力はJSONのみ：{"corrected":"自然な英文","note":"日本語のポイント解説"}`);
+        const m = raw.match(/\{[\s\S]*\}/);
+        const p = JSON.parse(m[0]);
+        state.writingHistory.unshift({ original, corrected: p.corrected, note: p.note });
+        markStudiedToday(); saveState();
+        box.innerHTML = `
+          <div class="text-xs font-bold text-emerald-700">✨ 添削結果</div>
+          <div class="flex items-start justify-between gap-2 bg-sky-50 border border-sky-100 p-3 rounded-xl">
+            <div class="text-sm font-bold text-slate-900">${escapeHtml(p.corrected)}</div>
+            <button type="button" onclick="speakText('${escapeJs(p.corrected)}')" class="shrink-0">🔊</button>
+          </div>
+          <div class="text-xs text-slate-600 leading-relaxed">${escapeHtml(p.note)}</div>`;
+        box.classList.remove("hidden");
+        renderWritingView();
+      } catch (e) {
+        alert(e.message === "NO_KEY" ? "⚙️設定でGemini APIキーを保存するとAI添削が使えます。" : "添削に失敗しました。");
+      } finally { btn.disabled = false; btn.textContent = "✨ AIに添削してもらう"; }
+    }
+
+    // ===== 設定・バックアップ =====
+    function openSettingsModal() {
+      document.getElementById("apiKeyInput").value = state.settings.apiKey || "";
+      document.getElementById("modelSelect").value = state.settings.model || "gemini-3.5-flash-lite";
+      document.getElementById("settingsModal").classList.remove("hidden");
+    }
+    function closeSettingsModal() { document.getElementById("settingsModal").classList.add("hidden"); }
+    function saveSettings() {
+      state.settings = { apiKey: document.getElementById("apiKeyInput").value.trim(), model: document.getElementById("modelSelect").value };
+      saveState(); closeSettingsModal(); alert("設定を保存しました！");
+    }
+    function exportData() {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([JSON.stringify({ words: state.words, grammar: state.grammar, phrases: state.phrases, chat: state.chat, writingHistory: state.writingHistory, stats: state.stats }, null, 2)], { type: "application/json" }));
+      a.download = `mainichi-eigo-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+    }
+    function importData(e) {
+      const f = e.target.files?.[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = () => {
+        try {
+          const p = JSON.parse(r.result);
+          if (p.words) state.words = p.words;
+          if (p.grammar) state.grammar = p.grammar;
+          if (p.phrases) state.phrases = p.phrases;
+          if (p.chat) state.chat = p.chat;
+          if (p.writingHistory) state.writingHistory = p.writingHistory;
+          if (p.stats) state.stats = p.stats;
+          saveState(); switchTab(currentTab); alert("復元しました！");
+        } catch (err) { alert("読み込みに失敗しました"); } finally { e.target.value = ""; }
+      };
+      r.readAsText(f);
+    }
+
+    function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+    function escapeJs(s) { return String(s).replace(/\\/g, "\\\\").replace(/'/g, "\\'"); }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      loadState();
+      document.getElementById("streakBadge").textContent = `🔥 ${state.stats.streak || 0}日連続`;
+      switchTab("words");
+    });
+  </script>
+</body>
+</html>
