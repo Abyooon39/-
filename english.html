@@ -46,11 +46,11 @@
 
   <main class="max-w-md mx-auto p-3 space-y-3 overflow-x-hidden">
 
-    <!-- ① 単語編 -->
+    <!-- ① 単語編（4択クイズ形式） -->
     <section id="view-words" class="space-y-3">
       <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-sky-100 flex items-center justify-between gap-2">
         <div>
-          <div class="text-xs font-bold text-sky-800">今日の復習</div>
+          <div class="text-xs font-bold text-sky-800">単語4択クイズ</div>
           <div id="wordStatsText" class="text-[11px] text-slate-500 mt-0.5">復習待ち 0語 / 全 0語</div>
         </div>
         <div class="flex gap-1.5">
@@ -59,27 +59,25 @@
         </div>
       </div>
 
-      <!-- フラッシュカード -->
-      <div id="wordCardBox" class="bg-white rounded-3xl p-6 shadow-sm border border-sky-100 text-center space-y-4 min-h-[250px] flex flex-col justify-between">
+      <!-- クイズカード -->
+      <div id="wordCardBox" class="bg-white rounded-3xl p-5 shadow-sm border border-sky-100 space-y-4">
         <div class="flex items-center justify-between">
-          <span id="wordLevelBadge" class="text-[10px] font-bold bg-sky-50 text-sky-700 px-2 py-0.5 rounded-full">基本</span>
+          <span id="wordLevelBadge" class="text-[10px] font-bold bg-sky-50 text-sky-700 px-2.5 py-0.5 rounded-full">基本</span>
           <button type="button" id="wordSpeakBtn" onclick="speakCurrentWord()" class="text-xs font-bold text-sky-600 bg-sky-50 border border-sky-200 px-2.5 py-1 rounded-full active:bg-sky-100">🔊 発音</button>
         </div>
-        <div class="space-y-2 my-auto py-3" onclick="toggleWordAnswer()">
+
+        <div class="text-center py-2 space-y-1">
           <div id="wordFront" class="text-3xl font-bold text-slate-900 tracking-tight break-words">Loading...</div>
           <div id="wordPron" class="text-xs text-slate-400"></div>
-          <div id="wordBack" class="hidden pt-3 border-t border-sky-100 space-y-1.5">
-            <div id="wordMeaning" class="text-lg font-bold text-sky-700"></div>
-            <div id="wordExample" class="text-xs text-slate-600 leading-relaxed"></div>
-            <div id="wordExampleJa" class="text-[11px] text-slate-400"></div>
-          </div>
-          <div id="wordTapHint" class="text-[11px] text-sky-400 pt-2">タップして意味を表示</div>
         </div>
-        <div id="wordActionRow" class="grid grid-cols-3 gap-2">
-          <button type="button" onclick="rateWord('again')" class="py-2.5 rounded-xl text-xs font-bold bg-rose-50 text-rose-600 border border-rose-200 active:bg-rose-100">忘れた</button>
-          <button type="button" onclick="rateWord('hard')" class="py-2.5 rounded-xl text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200 active:bg-amber-100">あいまい</button>
-          <button type="button" onclick="rateWord('good')" class="py-2.5 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 active:bg-emerald-100">覚えた</button>
-        </div>
+
+        <!-- 4択ボタン -->
+        <div id="wordChoicesContainer" class="grid grid-cols-1 gap-2"></div>
+
+        <!-- 回答後の解説・例文 -->
+        <div id="wordResultBox" class="hidden rounded-2xl p-3.5 text-xs leading-relaxed border space-y-1.5"></div>
+
+        <button type="button" id="wordNextBtn" onclick="nextWordQuestion()" class="hidden w-full bg-sky-500 text-white text-xs font-bold py-3 rounded-xl active:bg-sky-600">次の単語へ →</button>
       </div>
 
       <!-- 単語一覧トグル -->
@@ -259,6 +257,8 @@
       { id: "w5", en: "definitely", pron: "/ˈdef.ɪ.nət.li/", ja: "絶対に、間違いなく", ex: "I'll definitely try it.", exJa: "絶対に試してみます。", level: "日常", nextDue: 0, interval: 1 }
     ];
 
+    const FALLBACK_MEANINGS = ["準備する", "確認する", "キャンセルする", "延期する", "説明する", "参加する", "予約する"];
+
     const DEFAULT_GRAMMAR = [
       { id: "g1", level: "初級", tag: "前置詞", q: "I'll meet you ___ the station at 5.", choices: ["at", "on", "to", "for"], answer: 0, exp: "駅などの「地点」を表すときは前置詞 at を使います。" },
       { id: "g2", level: "初級", tag: "時制", q: "She ___ to Tokyo yesterday.", choices: ["go", "goes", "went", "gone"], answer: 2, exp: "yesterday（昨日）があるので、go の過去形 went が正解です。" },
@@ -301,7 +301,9 @@
 
     let currentTab = "words";
     let currentWordIdx = 0;
-    let wordAnswerShown = false;
+    let wordAnswered = false;
+    let currentWordChoices = [];
+    let currentWordCorrectIdx = 0;
     let grammarIdx = 0;
     let grammarAnswered = false;
     let selectedPhraseCat = "すべて";
@@ -376,11 +378,28 @@
       return text.trim();
     }
 
-    // ===== ① 単語編 =====
+    function shuffle(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    // ===== ① 単語編（4択クイズ） =====
     function getDueWords() {
       const now = Date.now();
       const due = state.words.filter(w => (w.nextDue || 0) <= now);
       return due.length ? due : state.words;
+    }
+    function buildWordChoices(targetWord) {
+      const others = state.words.filter(w => w.id !== targetWord.id).map(w => w.ja);
+      const pool = [...new Set([...shuffle(others), ...shuffle(FALLBACK_MEANINGS)])].filter(m => m && m !== targetWord.ja);
+      const distractors = pool.slice(0, 3);
+      const choices = shuffle([targetWord.ja, ...distractors]);
+      currentWordChoices = choices;
+      currentWordCorrectIdx = choices.indexOf(targetWord.ja);
     }
     function renderWordView() {
       const now = Date.now();
@@ -389,41 +408,68 @@
       const pool = getDueWords();
       if (currentWordIdx >= pool.length) currentWordIdx = 0;
       const w = pool[currentWordIdx];
-      wordAnswerShown = false;
+      wordAnswered = false;
+      buildWordChoices(w);
+
       document.getElementById("wordLevelBadge").textContent = w.level || "基本";
       document.getElementById("wordFront").textContent = w.en;
       document.getElementById("wordPron").textContent = w.pron || "";
-      document.getElementById("wordMeaning").textContent = w.ja;
-      document.getElementById("wordExample").textContent = w.ex || "";
-      document.getElementById("wordExampleJa").textContent = w.exJa || "";
-      document.getElementById("wordBack").classList.add("hidden");
-      document.getElementById("wordTapHint").classList.remove("hidden");
+      document.getElementById("wordResultBox").classList.add("hidden");
+      document.getElementById("wordNextBtn").classList.add("hidden");
+
+      document.getElementById("wordChoicesContainer").innerHTML = currentWordChoices.map((c, i) =>
+        `<button type="button" id="wc_${i}" onclick="answerWord(${i})" class="w-full text-left px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold text-slate-800 active:bg-sky-50">${String.fromCharCode(65 + i)}. ${escapeHtml(c)}</button>`
+      ).join("");
+
       renderWordList();
     }
-    function toggleWordAnswer() {
-      wordAnswerShown = !wordAnswerShown;
-      document.getElementById("wordBack").classList.toggle("hidden", !wordAnswerShown);
-      document.getElementById("wordTapHint").classList.toggle("hidden", wordAnswerShown);
+    function answerWord(selectedIdx) {
+      if (wordAnswered) return;
+      wordAnswered = true;
+      const w = getDueWords()[currentWordIdx];
+      if (!w) return;
+      const ok = selectedIdx === currentWordCorrectIdx;
+
+      const target = state.words.find(x => x.id === w.id);
+      if (target) {
+        const day = 86400000;
+        if (ok) {
+          target.interval = Math.min(30, (target.interval || 1) * 2.2);
+          target.nextDue = Date.now() + target.interval * day;
+        } else {
+          target.interval = 0.5;
+          target.nextDue = Date.now() + 600000;
+        }
+      }
+      markStudiedToday();
+      saveState();
+
+      currentWordChoices.forEach((_, idx) => {
+        const btn = document.getElementById(`wc_${idx}`);
+        if (idx === currentWordCorrectIdx) {
+          btn.className = "w-full text-left px-4 py-3 rounded-xl border border-emerald-400 bg-emerald-50 text-sm font-bold text-emerald-800";
+        } else if (idx === selectedIdx) {
+          btn.className = "w-full text-left px-4 py-3 rounded-xl border border-rose-300 bg-rose-50 text-sm font-bold text-rose-700";
+        }
+      });
+
+      const resBox = document.getElementById("wordResultBox");
+      resBox.className = `rounded-2xl p-3.5 text-xs leading-relaxed border space-y-1.5 ${ok ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-rose-50 border-rose-200 text-rose-900"}`;
+      resBox.innerHTML = `
+        <div class="font-bold">${ok ? "🎉 正解！" : "惜しい！"} 意味：${escapeHtml(w.ja)}</div>
+        ${w.ex ? `<div class="pt-1 border-t ${ok ? "border-emerald-200/70" : "border-rose-200/70"} text-slate-700">${escapeHtml(w.ex)}</div>` : ""}
+        ${w.exJa ? `<div class="text-[11px] text-slate-500">${escapeHtml(w.exJa)}</div>` : ""}
+      `;
+      resBox.classList.remove("hidden");
+      document.getElementById("wordNextBtn").classList.remove("hidden");
+    }
+    function nextWordQuestion() {
+      currentWordIdx += 1;
+      renderWordView();
     }
     function speakCurrentWord() {
       const w = getDueWords()[currentWordIdx];
       if (w) speakText(w.en);
-    }
-    function rateWord(rating) {
-      const pool = getDueWords();
-      const w = pool[currentWordIdx];
-      if (!w) return;
-      const target = state.words.find(x => x.id === w.id);
-      if (target) {
-        const day = 86400000;
-        if (rating === "again") { target.interval = 0.5; target.nextDue = Date.now() + 600000; }
-        else if (rating === "hard") { target.interval = Math.max(1, (target.interval || 1)); target.nextDue = Date.now() + target.interval * day; }
-        else { target.interval = Math.min(30, (target.interval || 1) * 2.2); target.nextDue = Date.now() + target.interval * day; }
-      }
-      markStudiedToday();
-      saveState();
-      currentWordIdx += 1;
-      renderWordView();
     }
     function toggleWordList() {
       const el = document.getElementById("wordListContainer");
