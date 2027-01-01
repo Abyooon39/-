@@ -112,7 +112,6 @@
         </div>
 
         <div class="space-y-1.5">
-          <!-- たんぱく質 -->
           <div>
             <div class="flex justify-between text-[10px] mb-0.5">
               <span class="font-bold text-slate-700">たんぱく質</span>
@@ -122,7 +121,6 @@
               <div id="macroBarP" class="h-full bg-teal-500 rounded-full bar-transition" style="width: 0%"></div>
             </div>
           </div>
-          <!-- 脂質 -->
           <div>
             <div class="flex justify-between text-[10px] mb-0.5">
               <span class="font-bold text-slate-700">脂質</span>
@@ -132,7 +130,6 @@
               <div id="macroBarF" class="h-full bg-amber-500 rounded-full bar-transition" style="width: 0%"></div>
             </div>
           </div>
-          <!-- 炭水化物 -->
           <div>
             <div class="flex justify-between text-[10px] mb-0.5">
               <span class="font-bold text-slate-700">炭水化物</span>
@@ -231,7 +228,43 @@
       </div>
     </section>
 
-    <!-- ③ マイ定番ビュー -->
+    <!-- ③ AI相談ビュー -->
+    <section id="view-chat" class="hidden space-y-3">
+      <div class="bg-white rounded-2xl p-3 shadow-sm border border-teal-100 space-y-2">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+            <span>💬</span><span>AIに相談（今日の状況を参照）</span>
+          </h2>
+          <button type="button" onclick="clearChatHistory()" class="text-[10px] text-slate-400 font-bold px-2 py-0.5 border border-slate-200 rounded-lg active:bg-slate-100">
+            履歴クリア
+          </button>
+        </div>
+        <div class="flex flex-wrap gap-1.5">
+          <button type="button" onclick="sendQuickChat('外食（カフェ・ファミレスなど）で何を食べるのがおすすめ？')" class="text-[10px] font-bold bg-teal-50 text-teal-700 border border-teal-200 px-2.5 py-1 rounded-full active:bg-teal-100">
+            ☕ 外食の選び方
+          </button>
+          <button type="button" onclick="sendQuickChat('アイスやスイーツを食べたら、今後何に気をつければいい？')" class="text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 px-2.5 py-1 rounded-full active:bg-indigo-100">
+            🍨 アイス後の調整
+          </button>
+          <button type="button" onclick="sendQuickChat('今日の残りカロリーと栄養バランスを踏まえて、次の一手のアドバイスをください')" class="text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200 px-2.5 py-1 rounded-full active:bg-slate-200">
+            📊 今日の作戦
+          </button>
+        </div>
+      </div>
+
+      <!-- チャット表示エリア -->
+      <div id="chatMessages" class="space-y-2.5 pb-4"></div>
+
+      <!-- 入力バー -->
+      <div class="bg-white rounded-2xl p-2 shadow-sm border border-slate-200 flex items-end gap-2">
+        <textarea id="chatInput" rows="2" placeholder="例：コメダ来たんだけど何食べていい？アイス食べたら今後何に気をつける？" class="flex-1 min-w-0 text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-teal-400 resize-none"></textarea>
+        <button type="button" id="chatSendBtn" onclick="sendChatMessage()" class="bg-teal-600 text-white text-xs font-bold px-3.5 py-2.5 rounded-xl shrink-0 active:bg-teal-700">
+          送信
+        </button>
+      </div>
+    </section>
+
+    <!-- ④ マイ定番ビュー -->
     <section id="view-presets" class="hidden space-y-3">
       <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200 space-y-2.5">
         <h2 class="text-xs font-bold text-slate-800">＋ マイ定番（リピ買い）を登録</h2>
@@ -254,7 +287,7 @@
       </div>
     </section>
 
-    <!-- ④ 設定ビュー -->
+    <!-- ⑤ 設定ビュー -->
     <section id="view-settings" class="hidden space-y-3">
       <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200 space-y-3">
         <h2 class="text-xs font-bold text-slate-800">💸 お小遣い予算 & 🔥 1日の消費カロリー</h2>
@@ -284,7 +317,7 @@
       <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200 space-y-2.5">
         <h2 class="text-xs font-bold text-slate-800">🤖 Gemini API 設定</h2>
         <p class="text-[11px] text-slate-500 leading-snug">
-          レシート・お弁当写真の解析、文字検索、補正再計算に使います。キー未設定でもモック動作でお試しできます。
+          レシート・お弁当写真の解析、文字検索、補正再計算、AI相談に使います。キー未設定でもモック動作でお試しできます。
         </p>
         <input id="setApiKey" type="password" placeholder="AIza..." class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
         <select id="setModel" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
@@ -333,7 +366,6 @@
         <button type="button" onclick="closeEditLogModal()" class="text-slate-400 text-xl font-bold px-2">×</button>
       </div>
 
-      <!-- 文字補正してAI再計算 -->
       <div class="bg-teal-50 border border-teal-200 rounded-xl p-3 space-y-2">
         <div class="text-[11px] font-bold text-teal-800">🤖 文字で補正してAIで再計算</div>
         <textarea id="editCorrectionPrompt" rows="2" placeholder="例：ご飯は半分残した / 唐揚げは3個じゃなくて5個 / 金額は680円" class="w-full bg-white border border-teal-200 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-teal-400"></textarea>
@@ -343,7 +375,6 @@
         <div id="editAiStatus" class="text-[10px] font-bold text-teal-700 empty:hidden"></div>
       </div>
 
-      <!-- 手動編集フォーム -->
       <div class="space-y-2">
         <div>
           <label class="block text-[10px] font-bold text-slate-500 mb-0.5">内容・料理名</label>
@@ -382,13 +413,16 @@
     </div>
   </div>
 
-  <!-- 下部タブ（iOS Safariスクロール崩れ防止済） -->
+  <!-- 下部タブ -->
   <nav class="bottom-nav flex justify-around items-center">
     <button id="tab-home" type="button" onclick="switchTab('home')" class="flex-1 py-2.5 flex flex-col items-center text-teal-600">
       <span class="text-lg leading-none">🏠</span><span class="text-[10px] font-bold mt-1">ホーム</span>
     </button>
     <button id="tab-calendar" type="button" onclick="switchTab('calendar')" class="flex-1 py-2.5 flex flex-col items-center text-slate-400">
       <span class="text-lg leading-none">📅</span><span class="text-[10px] font-bold mt-1">カレンダー</span>
+    </button>
+    <button id="tab-chat" type="button" onclick="switchTab('chat')" class="flex-1 py-2.5 flex flex-col items-center text-slate-400">
+      <span class="text-lg leading-none">💬</span><span class="text-[10px] font-bold mt-1">AI相談</span>
     </button>
     <button id="tab-presets" type="button" onclick="switchTab('presets')" class="flex-1 py-2.5 flex flex-col items-center text-slate-400">
       <span class="text-lg leading-none">⭐</span><span class="text-[10px] font-bold mt-1">マイ定番</span>
@@ -418,7 +452,8 @@
         { id: "p1", name: "コンビニ コーヒー(M)", price: 180, kcal: 10, p: 0, f: 0, c: 2 },
         { id: "p2", name: "プロテインバー", price: 190, kcal: 210, p: 15, f: 9, c: 16 },
         { id: "p3", name: "サラダチキン", price: 240, kcal: 115, p: 24, f: 1, c: 1 }
-      ]
+      ],
+      chatHistory: []
     };
 
     let currentAddType = "expense";
@@ -440,6 +475,7 @@
           state.settings = { ...state.settings, ...(parsed.settings || {}) };
           state.logs = Array.isArray(parsed.logs) ? parsed.logs : [];
           if (Array.isArray(parsed.presets)) state.presets = parsed.presets;
+          if (Array.isArray(parsed.chatHistory)) state.chatHistory = parsed.chatHistory;
         }
       } catch (e) { console.error(e); }
     }
@@ -449,7 +485,7 @@
     }
 
     function switchTab(tab) {
-      ["home", "calendar", "presets", "settings"].forEach(t => {
+      ["home", "calendar", "chat", "presets", "settings"].forEach(t => {
         document.getElementById(`view-${t}`).classList.toggle("hidden", t !== tab);
         const btn = document.getElementById(`tab-${t}`);
         btn.classList.toggle("text-teal-600", t === tab);
@@ -457,6 +493,7 @@
       });
       if (tab === "home") renderHome();
       if (tab === "calendar") renderCalendar();
+      if (tab === "chat") renderChat();
       if (tab === "presets") renderPresets();
       if (tab === "settings") loadSettingsForm();
     }
@@ -486,12 +523,11 @@
         .reduce((sum, l) => sum + (Number(l.price) || 0), 0);
     }
 
-    // 1日の適正PFC目安（体重・消費カロリー目安から自動算出）
     function getMacroTargets() {
       const w = Number(state.settings.weight) || 65;
       const dailyKcal = Number(state.settings.dailyBurn) || 1950;
-      const targetP = Math.round(w * 1.5); // 体重×1.5g
-      const targetF = Math.round((dailyKcal * 0.25) / 9); // 総エネルギーの約25%
+      const targetP = Math.round(w * 1.5);
+      const targetF = Math.round((dailyKcal * 0.25) / 9);
       const targetC = Math.max(100, Math.round((dailyKcal - (targetP * 4) - (targetF * 9)) / 4));
       return { targetP, targetF, targetC };
     }
@@ -520,7 +556,6 @@
       const spentMonth = getMonthSpent(d.getFullYear(), d.getMonth());
       const remainMoney = budget - spentMonth;
 
-      // 左円グラフ（カロリー収支）
       const kcalRing = document.getElementById("kcalRing");
       const ratioKcal = Math.min(1, stats.eaten / Math.max(1, stats.burned));
       kcalRing.style.strokeDashoffset = String(RING_CIRCUMFERENCE * (1 - ratioKcal));
@@ -535,7 +570,6 @@
       document.getElementById("todayBurnedText").textContent = `${stats.burned.toLocaleString()} kcal`;
       document.getElementById("todayEatenText").textContent = `${stats.eaten.toLocaleString()} kcal`;
 
-      // 右円グラフ（お小遣い残高）
       const moneyRing = document.getElementById("moneyRing");
       const ratioRemain = Math.max(0, Math.min(1, remainMoney / Math.max(1, budget)));
       moneyRing.style.strokeDashoffset = String(RING_CIRCUMFERENCE * (1 - ratioRemain));
@@ -547,13 +581,11 @@
       document.getElementById("monthBudgetText").textContent = `¥${budget.toLocaleString()}`;
       document.getElementById("monthSpentText").textContent = `¥${spentMonth.toLocaleString()}`;
 
-      // 栄養素バランスゲージ
       const targets = getMacroTargets();
       renderMacroBar("P", stats.p, targets.targetP, "bg-teal-500");
       renderMacroBar("F", stats.f, targets.targetF, "bg-amber-500");
       renderMacroBar("C", stats.c, targets.targetC, "bg-indigo-500");
 
-      // 1行アドバイス
       const adviceEl = document.getElementById("aiAdviceText");
       if (stats.balance > 0) {
         adviceEl.textContent = `今日は＋${stats.balance}kcalの黒字です。あと${Math.ceil(stats.balance / 4)}分くらい歩けばトントンに近づけます！`;
@@ -607,6 +639,131 @@
       saveState();
       renderHome();
       renderCalendar();
+    }
+
+    // ===== AI相談チャット =====
+    function buildAppContextForAI() {
+      const today = getTodayStr();
+      const d = new Date();
+      const stats = getDayStats(today);
+      const targets = getMacroTargets();
+      const budget = Number(state.settings.monthlyBudget) || 30000;
+      const spentMonth = getMonthSpent(d.getFullYear(), d.getMonth());
+      const remainMoney = budget - spentMonth;
+      const logsText = stats.dayLogs.length
+        ? stats.dayLogs.map(l => `・${l.name}（${l.type === "exercise" ? "+" + l.kcal + "kcal消費" : l.kcal + "kcal"}${l.price ? " / ¥" + l.price : ""}）`).join("\n")
+        : "まだ記録なし";
+
+      return `【ユーザーの現在の状況（${today}）】
+・体重目安：${state.settings.weight}kg
+・本日の消費カロリー：${stats.burned}kcal（うち運動＋${stats.extraBurn}kcal）
+・本日の摂取カロリー：${stats.eaten}kcal
+・本日の収支（摂取−消費）：${stats.balance > 0 ? "+" : ""}${stats.balance}kcal
+・栄養素：たんぱく質 ${Math.round(stats.p)}/${targets.targetP}g、脂質 ${Math.round(stats.f)}/${targets.targetF}g、炭水化物 ${Math.round(stats.c)}/${targets.targetC}g
+・今月のお小遣い予算：¥${budget.toLocaleString()} / 残り：¥${remainMoney.toLocaleString()}
+・今日の記録一覧：
+${logsText}`;
+    }
+
+    function renderChat() {
+      const container = document.getElementById("chatMessages");
+      if (!container) return;
+      if (state.chatHistory.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white border border-slate-200 rounded-2xl p-3.5 text-xs text-slate-600 leading-relaxed shadow-sm">
+            今日のカロリー収支・栄養バランス・お小遣い残高を踏まえて相談できます。<br>
+            「コメダに来たんだけど何食べていい？」「アイス食べたら今後何に気をつければいい？」など気軽に聞いてみてください。
+          </div>
+        `;
+        return;
+      }
+      container.innerHTML = state.chatHistory.map(msg => {
+        const isUser = msg.role === "user";
+        return `
+          <div class="flex ${isUser ? "justify-end" : "justify-start"}">
+            <div class="max-w-[88%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed whitespace-pre-wrap break-words shadow-sm ${
+              isUser
+                ? "bg-teal-600 text-white rounded-br-sm"
+                : "bg-white text-slate-800 border border-slate-200 rounded-bl-sm"
+            }">${escapeHtml(msg.text)}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function sendQuickChat(text) {
+      const input = document.getElementById("chatInput");
+      if (input) input.value = text;
+      sendChatMessage();
+    }
+
+    function clearChatHistory() {
+      if (!confirm("相談履歴をクリアしますか？")) return;
+      state.chatHistory = [];
+      saveState();
+      renderChat();
+    }
+
+    async function sendChatMessage() {
+      const inputEl = document.getElementById("chatInput");
+      const btn = document.getElementById("chatSendBtn");
+      const text = (inputEl?.value || "").trim();
+      if (!text) return;
+
+      state.chatHistory.push({ role: "user", text });
+      inputEl.value = "";
+      saveState();
+      renderChat();
+
+      if (btn) { btn.disabled = true; btn.textContent = "…"; }
+
+      const apiKey = state.settings.apiKey?.trim();
+      if (!apiKey) {
+        setTimeout(() => {
+          const mockReply = `※APIキー未設定のためモック回答です。\n今日の状況を見ると、まずは無理に我慢せず「たんぱく質が摂れるもの＋温かい飲み物（無糖）」を選ぶのがおすすめです。\nもしアイスやスイーツを食べたら、次の食事で脂質と糖質を少し控えめにして、10〜20分だけ軽く歩くとバランスが整いやすいですよ。`;
+          state.chatHistory.push({ role: "model", text: mockReply });
+          saveState();
+          renderChat();
+          if (btn) { btn.disabled = false; btn.textContent = "送信"; }
+        }, 500);
+        return;
+      }
+
+      try {
+        const model = state.settings.model || "gemini-3.5-flash-lite";
+        const systemText = `あなたは優しく頼れる「ダイエット＆お小遣い管理のAIアドバイザー」です。
+・ユーザーの現在のカロリー収支・栄養素バランス・お小遣い残高を踏まえ、罪悪感を与えすぎず前向きで現実的なアドバイスをしてください。
+・外食メニューの相談には、具体的な選び方のコツや、食べた後のリカバリー方法（次の食事の調整や軽い運動など）を簡潔に答えてください。
+・回答には # や ** などのMarkdown記号を使わず、プレーンテキストで見やすく箇条書きにしてください。
+
+${buildAppContextForAI()}`;
+
+        const contents = state.chatHistory.slice(-10).map(m => ({
+          role: m.role === "user" ? "user" : "model",
+          parts: [{ text: m.text }]
+        }));
+
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            system_instruction: { parts: [{ text: systemText }] },
+            contents
+          })
+        });
+        const data = await res.json();
+        const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || "うまく回答を取得できませんでした。もう一度お試しください。";
+        state.chatHistory.push({ role: "model", text: reply.trim() });
+        saveState();
+        renderChat();
+        window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+      } catch (e) {
+        state.chatHistory.push({ role: "model", text: "通信エラーが発生しました。APIキーやモデル設定をご確認ください。" });
+        saveState();
+        renderChat();
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = "送信"; }
+      }
     }
 
     // ===== 記録の編集・文字補正してAI再計算 =====
@@ -921,15 +1078,12 @@
       let kcal = Number(document.getElementById("mKcal")?.value) || 0;
       const stepsInput = Number(document.getElementById("mSteps")?.value) || 0;
 
-      if (currentAddType === "exercise") {
-        // 内容欄の「1000歩」などからも保険で計算
-        if (!kcal) {
-          const match = name.replace(/,/g, "").match(/(\d+)\s*歩/);
-          const steps = stepsInput || (match ? Number(match[1]) : 0);
-          if (steps > 0) {
-            kcal = Math.round(steps * 0.0005 * (Number(state.settings.weight) || 65));
-            if (!name) name = `歩数 ${steps.toLocaleString()}歩`;
-          }
+      if (currentAddType === "exercise" && !kcal) {
+        const match = name.replace(/,/g, "").match(/(\d+)\s*歩/);
+        const steps = stepsInput || (match ? Number(match[1]) : 0);
+        if (steps > 0) {
+          kcal = Math.round(steps * 0.0005 * (Number(state.settings.weight) || 65));
+          if (!name) name = `歩数 ${steps.toLocaleString()}歩`;
         }
       }
 
