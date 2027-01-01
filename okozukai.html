@@ -145,6 +145,14 @@
         </button>
       </div>
 
+      <!-- AI文字検索でカロリー追加 -->
+      <div class="bg-white rounded-2xl p-2.5 shadow-sm border border-teal-200 flex items-center gap-2">
+        <input id="aiTextFoodInput" type="text" placeholder="文字でAI検索（例：じゃがりこ、牛丼並）" class="flex-1 min-w-0 text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-teal-400" onkeydown="if(event.key==='Enter') searchFoodByTextAI()" />
+        <button type="button" id="aiTextFoodBtn" onclick="searchFoodByTextAI()" class="bg-teal-600 text-white text-xs font-bold px-3.5 py-2 rounded-xl shrink-0 active:bg-teal-700">
+          🔍 追加
+        </button>
+      </div>
+
       <div id="homeAiStatus" class="text-[11px] text-center font-bold text-indigo-700 empty:hidden"></div>
 
       <!-- 本日の記録リスト -->
@@ -233,7 +241,7 @@
       <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200 space-y-2.5">
         <h2 class="text-xs font-bold text-slate-800">🤖 Gemini API 設定</h2>
         <p class="text-[11px] text-slate-500 leading-snug">
-          レシートやお弁当写真からのAI解析に使います。キー未設定でもモック動作でお試しできます。
+          レシート・お弁当写真の解析、文字検索、補正再計算に使います。キー未設定でもモック動作でお試しできます。
         </p>
         <input id="setApiKey" type="password" placeholder="AIza..." class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
         <select id="setModel" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
@@ -271,6 +279,63 @@
       <button type="button" onclick="submitAddModal()" class="w-full bg-teal-600 text-white text-xs font-bold py-2.5 rounded-xl active:bg-teal-700">
         追加する
       </button>
+    </div>
+  </div>
+
+  <!-- 編集・AI補正再計算モーダル -->
+  <div id="editLogModal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center">
+    <div class="bg-white w-full max-w-md rounded-t-2xl sm:rounded-2xl p-4 space-y-3 shadow-xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+        <h3 class="text-sm font-bold text-slate-800">✏️ 記録を編集・AI再計算</h3>
+        <button type="button" onclick="closeEditLogModal()" class="text-slate-400 text-xl font-bold px-2">×</button>
+      </div>
+
+      <!-- 文字補正してAI再計算 -->
+      <div class="bg-teal-50 border border-teal-200 rounded-xl p-3 space-y-2">
+        <div class="text-[11px] font-bold text-teal-800">🤖 文字で補正してAIで再計算</div>
+        <textarea id="editCorrectionPrompt" rows="2" placeholder="例：ご飯は半分残した / 唐揚げは3個じゃなくて5個 / 金額は680円" class="w-full bg-white border border-teal-200 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-teal-400"></textarea>
+        <button type="button" id="editRecalcBtn" onclick="recalcLogWithAI()" class="w-full bg-teal-600 text-white text-xs font-bold py-2 rounded-lg active:bg-teal-700">
+          🔄 この内容でカロリー・金額を再計算
+        </button>
+        <div id="editAiStatus" class="text-[10px] font-bold text-teal-700 empty:hidden"></div>
+      </div>
+
+      <!-- 手動編集フォーム -->
+      <div class="space-y-2">
+        <div>
+          <label class="block text-[10px] font-bold text-slate-500 mb-0.5">内容・料理名</label>
+          <input id="editLogName" type="text" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[10px] font-bold text-slate-500 mb-0.5">金額 (円)</label>
+            <input id="editLogPrice" type="number" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-slate-500 mb-0.5">カロリー (kcal)</label>
+            <input id="editLogKcal" type="number" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+          </div>
+        </div>
+        <div id="editMacrosRow" class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block text-[10px] font-bold text-slate-500 mb-0.5">たんぱく質 (g)</label>
+            <input id="editLogP" type="number" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-xs" />
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-slate-500 mb-0.5">脂質 (g)</label>
+            <input id="editLogF" type="number" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-xs" />
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-slate-500 mb-0.5">炭水化物 (g)</label>
+            <input id="editLogC" type="number" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-xs" />
+          </div>
+        </div>
+      </div>
+
+      <div class="flex gap-2 pt-1">
+        <button type="button" onclick="closeEditLogModal()" class="flex-1 bg-slate-100 text-slate-700 text-xs font-bold py-2.5 rounded-xl">キャンセル</button>
+        <button type="button" onclick="saveEditLogModal()" class="flex-1 bg-indigo-600 text-white text-xs font-bold py-2.5 rounded-xl active:bg-indigo-700">変更を保存</button>
+      </div>
     </div>
   </div>
 
@@ -314,6 +379,7 @@
     };
 
     let currentAddType = "expense";
+    let editingLogId = null;
     let calYear = new Date().getFullYear();
     let calMonth = new Date().getMonth();
     let selectedCalDate = getTodayStr();
@@ -366,7 +432,7 @@
         }
       });
       const burned = (Number(state.settings.dailyBurn) || 1950) + extraBurn;
-      const balance = eaten - burned; // マイナスなら赤字（順調）
+      const balance = eaten - burned;
       return { dayLogs, eaten, burned, extraBurn, balance, spent, p, f, c };
     }
 
@@ -425,10 +491,8 @@
         adviceEl.textContent = `今日のカロリー収支は${stats.balance}kcalで順調！お小遣いも¥${remainMoney.toLocaleString()}残っています。`;
       }
 
-      // 『1週間のこんだて』自動チェック（裏ワザ）
       checkKondateSyncBanner();
 
-      // 今日の記録一覧
       const container = document.getElementById("todayLogsContainer");
       document.getElementById("todayCountBadge").textContent = `${stats.dayLogs.length}件`;
       renderLogList(container, stats.dayLogs);
@@ -454,7 +518,10 @@
                 </div>
               </div>
             </div>
-            <button type="button" onclick="deleteLog('${l.id}')" class="text-[10px] text-slate-400 font-bold px-2 py-1 active:text-rose-500 shrink-0">削除</button>
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" onclick="openEditLogModal('${l.id}')" class="text-[10px] text-teal-600 font-bold bg-teal-50 border border-teal-200 px-2 py-1 rounded-lg active:bg-teal-100">編集</button>
+              <button type="button" onclick="deleteLog('${l.id}')" class="text-[10px] text-slate-400 font-bold px-1.5 py-1 active:text-rose-500">削除</button>
+            </div>
           </div>
         `;
       }).join("");
@@ -466,6 +533,191 @@
       saveState();
       renderHome();
       renderCalendar();
+    }
+
+    // ===== 記録の編集・文字補正してAI再計算 =====
+    function openEditLogModal(id) {
+      const log = state.logs.find(l => l.id === id);
+      if (!log) return;
+      editingLogId = id;
+      document.getElementById("editLogName").value = log.name || "";
+      document.getElementById("editLogPrice").value = log.price || 0;
+      document.getElementById("editLogKcal").value = log.kcal || 0;
+      document.getElementById("editLogP").value = log.p || 0;
+      document.getElementById("editLogF").value = log.f || 0;
+      document.getElementById("editLogC").value = log.c || 0;
+      document.getElementById("editCorrectionPrompt").value = "";
+      document.getElementById("editAiStatus").textContent = "";
+      document.getElementById("editMacrosRow").classList.toggle("hidden", log.type === "exercise");
+      document.getElementById("editLogModal").classList.remove("hidden");
+    }
+
+    function closeEditLogModal() {
+      editingLogId = null;
+      document.getElementById("editLogModal").classList.add("hidden");
+    }
+
+    async function recalcLogWithAI() {
+      const log = state.logs.find(l => l.id === editingLogId);
+      if (!log) return;
+      const correction = document.getElementById("editCorrectionPrompt").value.trim();
+      const statusEl = document.getElementById("editAiStatus");
+      const btn = document.getElementById("editRecalcBtn");
+
+      if (!correction) {
+        alert("補正内容を入力してください（例：ご飯は半分残した、唐揚げは5個など）");
+        return;
+      }
+
+      statusEl.textContent = "🔄 補正内容を反映して再計算中…";
+      btn.disabled = true;
+
+      const apiKey = state.settings.apiKey?.trim();
+      if (!apiKey) {
+        setTimeout(() => {
+          document.getElementById("editLogName").value = `${document.getElementById("editLogName").value}（補正済）`;
+          const curKcal = Number(document.getElementById("editLogKcal").value) || 0;
+          document.getElementById("editLogKcal").value = Math.max(0, Math.round(curKcal * 0.8));
+          statusEl.textContent = "※APIキー未設定のためモックで再計算しました。問題なければ「変更を保存」を押してください。";
+          btn.disabled = false;
+        }, 500);
+        return;
+      }
+
+      try {
+        const curName = document.getElementById("editLogName").value.trim();
+        const curPrice = Number(document.getElementById("editLogPrice").value) || 0;
+        const curKcal = Number(document.getElementById("editLogKcal").value) || 0;
+        const curP = Number(document.getElementById("editLogP").value) || 0;
+        const curF = Number(document.getElementById("editLogF").value) || 0;
+        const curC = Number(document.getElementById("editLogC").value) || 0;
+
+        const prompt = log.type === "exercise"
+          ? `以下の運動記録に対するユーザーの補正指示を反映し、消費カロリー(kcal)と内容(name)を再計算してJSONのみで返してください。
+元の記録：${curName} / ${curKcal}kcal
+ユーザーの補正：${correction}
+体重目安：${state.settings.weight}kg
+形式：{"name":"補正後の内容","price":0,"kcal":250,"p":0,"f":0,"c":0}`
+          : `以下の食事・支出記録に対するユーザーの補正指示を反映し、金額(price)・カロリー(kcal)・たんぱく質(p)・脂質(f)・炭水化物(c)を再計算してJSONのみで返してください。
+元の記録：${curName} / 金額${curPrice}円 / ${curKcal}kcal (たんぱく質${curP}g 脂質${curF}g 炭水化物${curC}g)
+ユーザーの補正：${correction}
+形式：{"name":"補正後の名前","price":${curPrice},"kcal":450,"p":20,"f":15,"c":55}`;
+
+        const model = state.settings.model || "gemini-3.5-flash-lite";
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+        });
+        const data = await res.json();
+        const m = (data?.candidates?.[0]?.content?.parts?.[0]?.text || "").match(/\{[\s\S]*\}/);
+        if (!m) throw new Error("PARSE");
+        const p = JSON.parse(m[0]);
+
+        document.getElementById("editLogName").value = p.name || curName;
+        document.getElementById("editLogPrice").value = Number(p.price) ?? curPrice;
+        document.getElementById("editLogKcal").value = Math.round(Number(p.kcal) || 0);
+        document.getElementById("editLogP").value = Math.round(Number(p.p) || 0);
+        document.getElementById("editLogF").value = Math.round(Number(p.f) || 0);
+        document.getElementById("editLogC").value = Math.round(Number(p.c) || 0);
+        statusEl.textContent = "✅ 再計算しました！内容を確認して「変更を保存」を押してください。";
+      } catch (e) {
+        statusEl.textContent = "再計算に失敗しました。APIキーや通信をご確認ください。";
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function saveEditLogModal() {
+      const log = state.logs.find(l => l.id === editingLogId);
+      if (!log) return;
+      const name = document.getElementById("editLogName").value.trim();
+      if (!name) { alert("内容を入力してください"); return; }
+      log.name = name;
+      log.price = Number(document.getElementById("editLogPrice").value) || 0;
+      log.kcal = Number(document.getElementById("editLogKcal").value) || 0;
+      log.p = Number(document.getElementById("editLogP").value) || 0;
+      log.f = Number(document.getElementById("editLogF").value) || 0;
+      log.c = Number(document.getElementById("editLogC").value) || 0;
+      saveState();
+      closeEditLogModal();
+      renderHome();
+      renderCalendar();
+    }
+
+    // ===== 文字からAIでカロリー・金額を検索して追加 =====
+    async function searchFoodByTextAI() {
+      const inputEl = document.getElementById("aiTextFoodInput");
+      const query = (inputEl?.value || "").trim();
+      if (!query) { alert("食べ物の名前を入力してください"); return; }
+
+      const statusEl = document.getElementById("homeAiStatus");
+      const btn = document.getElementById("aiTextFoodBtn");
+      statusEl.textContent = `🔍 「${query}」のカロリーを検索中…`;
+      if (btn) btn.disabled = true;
+
+      const apiKey = state.settings.apiKey?.trim();
+      if (!apiKey) {
+        setTimeout(() => {
+          state.logs.unshift({
+            id: "l_" + Date.now(),
+            date: getTodayStr(),
+            type: "meal",
+            name: `${query}（モック推定）`,
+            price: 0,
+            kcal: 280,
+            p: 8,
+            f: 10,
+            c: 38
+          });
+          saveState();
+          renderHome();
+          inputEl.value = "";
+          if (btn) btn.disabled = false;
+          statusEl.textContent = "※APIキー未設定のためモックで追加しました";
+          setTimeout(() => statusEl.textContent = "", 3500);
+        }, 500);
+        return;
+      }
+
+      try {
+        const prompt = `以下の食べ物・飲み物（量やサイズの指定があれば考慮）の一般的な1人分（1個・1杯）の概算カロリー(kcal)・たんぱく質(p)・脂質(f)・炭水化物(c)・おおよその金額(price、円。不明なら0)を推定し、JSONのみで返してください。
+入力：${query}
+形式：{"name":"商品名（量）","price":0,"kcal":280,"p":8,"f":10,"c":38}`;
+
+        const model = state.settings.model || "gemini-3.5-flash-lite";
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+        });
+        const data = await res.json();
+        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+        const m = text.match(/\{[\s\S]*\}/);
+        if (!m) throw new Error("PARSE");
+        const p = JSON.parse(m[0]);
+
+        state.logs.unshift({
+          id: "l_" + Date.now(),
+          date: getTodayStr(),
+          type: (Number(p.price) > 0) ? "expense" : "meal",
+          name: p.name || query,
+          price: Number(p.price) || 0,
+          kcal: Number(p.kcal) || 0,
+          p: Number(p.p) || 0,
+          f: Number(p.f) || 0,
+          c: Number(p.c) || 0
+        });
+        saveState();
+        renderHome();
+        inputEl.value = "";
+        statusEl.textContent = `✅ 「${p.name || query}」を追加しました！`;
+        setTimeout(() => statusEl.textContent = "", 2500);
+      } catch (e) {
+        statusEl.textContent = "検索に失敗しました。APIキーや通信をご確認ください。";
+      } finally {
+        if (btn) btn.disabled = false;
+      }
     }
 
     // ===== 『1週間のこんだて』からのLocalStorage自動読み込み =====
@@ -488,10 +740,11 @@
               nut = it.nutrition;
             }
             if (nut) {
-              kcal += Number(nut.kcal) || 0;
-              p += Number(nut.p) || 0;
-              f += Number(nut.f) || 0;
-              c += Number(nut.c) || 0;
+              const scale = Number(it.scale) || 1;
+              kcal += (Number(nut.kcal) || 0) * scale;
+              p += (Number(nut.p) || 0) * scale;
+              f += (Number(nut.f) || 0) * scale;
+              c += (Number(nut.c) || 0) * scale;
               count += 1;
             }
           });
