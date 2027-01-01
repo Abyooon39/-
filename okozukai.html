@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>おこづかい＆カロリー収支</title>
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="収支＆おこづかい" />
+  <meta name="theme-color" content="#0f766e" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --safe-top: env(safe-area-inset-top);
+      --safe-bottom: env(safe-area-inset-bottom);
+    }
+    html, body {
+      overflow-x: hidden;
+      max-width: 100%;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      padding-top: var(--safe-top);
+      padding-bottom: calc(80px + var(--safe-bottom));
+      -webkit-tap-highlight-color: transparent;
+    }
+    .bottom-nav {
+      padding-bottom: var(--safe-bottom);
+    }
+    .ring-transition {
+      transition: stroke-dashoffset 0.55s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.3s ease;
+    }
+  </style>
+</head>
+<body class="min-h-screen">
+
+  <!-- ヘッダー -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 px-4 py-3 flex items-center justify-between shadow-sm">
+    <h1 class="text-base font-bold text-slate-800 flex items-center gap-2">
+      <span>⚖️</span><span>おこづかい＆カロリー収支</span>
+    </h1>
+    <div id="headerDateBadge" class="text-[11px] font-bold text-teal-700 bg-teal-50 border border-teal-200 px-2.5 py-1 rounded-full"></div>
+  </header>
+
+  <main class="max-w-md mx-auto p-3 space-y-3 overflow-x-hidden">
+
+    <!-- ① ホームビュー -->
+    <section id="view-home" class="space-y-3">
+
+      <!-- 上段2カラム：ドーナツ円グラフ -->
+      <div class="grid grid-cols-2 gap-2.5">
+        <!-- 左：本日のカロリー収支 -->
+        <div class="bg-white rounded-2xl p-3 shadow-sm border border-teal-100 flex flex-col items-center">
+          <div class="text-[11px] font-bold text-teal-800 mb-1 flex items-center gap-1">
+            <span>🔥</span><span>今日の収支</span>
+          </div>
+          <div class="relative w-32 h-32">
+            <svg viewBox="0 0 120 120" class="w-full h-full -rotate-90">
+              <circle cx="60" cy="60" r="48" fill="none" stroke="#e2e8f0" stroke-width="11"></circle>
+              <circle id="kcalRing" cx="60" cy="60" r="48" fill="none" stroke="#0d9488" stroke-width="11" stroke-linecap="round" stroke-dasharray="301.59" stroke-dashoffset="301.59" class="ring-transition"></circle>
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center text-center px-1">
+              <span id="kcalBalanceValue" class="text-lg font-extrabold text-teal-700 tabular-nums leading-tight">0</span>
+              <span class="text-[9px] font-bold text-slate-400">kcal</span>
+              <span id="kcalBalanceLabel" class="text-[9px] font-bold text-teal-600 mt-0.5">赤字順調</span>
+            </div>
+          </div>
+          <div class="w-full mt-2 pt-2 border-t border-slate-100 text-[10px] text-slate-600 space-y-0.5">
+            <div class="flex justify-between"><span>消費</span><span id="todayBurnedText" class="font-bold text-slate-800 tabular-nums">0 kcal</span></div>
+            <div class="flex justify-between"><span>摂取</span><span id="todayEatenText" class="font-bold text-slate-800 tabular-nums">0 kcal</span></div>
+          </div>
+        </div>
+
+        <!-- 右：今月のお小遣い残高 -->
+        <div class="bg-white rounded-2xl p-3 shadow-sm border border-indigo-100 flex flex-col items-center">
+          <div class="text-[11px] font-bold text-indigo-800 mb-1 flex items-center gap-1">
+            <span>💸</span><span>今月の残り</span>
+          </div>
+          <div class="relative w-32 h-32">
+            <svg viewBox="0 0 120 120" class="w-full h-full -rotate-90">
+              <circle cx="60" cy="60" r="48" fill="none" stroke="#e2e8f0" stroke-width="11"></circle>
+              <circle id="moneyRing" cx="60" cy="60" r="48" fill="none" stroke="#4f46e5" stroke-width="11" stroke-linecap="round" stroke-dasharray="301.59" stroke-dashoffset="0" class="ring-transition"></circle>
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center text-center px-1">
+              <span id="moneyRemainValue" class="text-base font-extrabold text-indigo-700 tabular-nums leading-tight">¥0</span>
+              <span id="moneyRemainPct" class="text-[9px] font-bold text-slate-400 mt-0.5">残り100%</span>
+            </div>
+          </div>
+          <div class="w-full mt-2 pt-2 border-t border-slate-100 text-[10px] text-slate-600 space-y-0.5">
+            <div class="flex justify-between"><span>予算</span><span id="monthBudgetText" class="font-bold text-slate-800 tabular-nums">¥0</span></div>
+            <div class="flex justify-between"><span>支出</span><span id="monthSpentText" class="font-bold text-slate-800 tabular-nums">¥0</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 栄養素バー & 1行AIアドバイス -->
+      <div class="bg-white rounded-2xl p-3 shadow-sm border border-slate-200 space-y-2">
+        <div class="flex items-center justify-between text-[11px] font-bold text-slate-700">
+          <span>本日の栄養素</span>
+          <span id="todayMacrosText" class="text-teal-700 tabular-nums">たんぱく質0g 脂質0g 炭水化物0g</span>
+        </div>
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 flex items-start gap-2">
+          <span class="text-sm shrink-0">💡</span>
+          <div id="aiAdviceText" class="text-[11px] text-slate-700 leading-snug flex-1"></div>
+        </div>
+      </div>
+
+      <!-- 献立連携バー（裏ワザ） -->
+      <div id="kondateSyncBanner" class="hidden bg-orange-50 border border-orange-200 rounded-2xl p-3 flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="text-[11px] font-bold text-orange-800">🍱 『1週間のこんだて』から読込可能</div>
+          <div id="kondateSyncDetail" class="text-[10px] text-orange-700 truncate"></div>
+        </div>
+        <button type="button" onclick="importFromKondateApp()" class="bg-orange-500 text-white text-[11px] font-bold px-3 py-1.5 rounded-xl shrink-0 active:bg-orange-600">
+          今日に反映
+        </button>
+      </div>
+
+      <!-- 入力アクション -->
+      <div class="grid grid-cols-2 gap-2">
+        <label class="bg-gradient-to-br from-indigo-600 to-indigo-700 text-white rounded-2xl p-3 shadow-sm flex flex-col items-center justify-center gap-1 cursor-pointer active:opacity-90">
+          <span class="text-xl leading-none">📸</span>
+          <span class="text-xs font-bold">レシート・買い物</span>
+          <span class="text-[9px] text-indigo-100">金額＋食品カロリー抽出</span>
+          <input type="file" accept="image/*" class="hidden" onchange="handleImageAnalyze(event, 'receipt')" />
+        </label>
+        <label class="bg-gradient-to-br from-teal-600 to-emerald-600 text-white rounded-2xl p-3 shadow-sm flex flex-col items-center justify-center gap-1 cursor-pointer active:opacity-90">
+          <span class="text-xl leading-none">🍱</span>
+          <span class="text-xs font-bold">お弁当・食事を撮る</span>
+          <span class="text-[9px] text-teal-100">写真からカロリー推定</span>
+          <input type="file" accept="image/*" class="hidden" onchange="handleImageAnalyze(event, 'meal')" />
+        </label>
+      </div>
+      <div class="grid grid-cols-3 gap-2">
+        <button type="button" onclick="openAddModal('expense')" class="bg-white border border-slate-200 text-slate-700 text-[11px] font-bold py-2.5 rounded-xl shadow-sm active:bg-slate-50">
+          ＋ 支出/間食
+        </button>
+        <button type="button" onclick="openAddModal('meal')" class="bg-white border border-slate-200 text-slate-700 text-[11px] font-bold py-2.5 rounded-xl shadow-sm active:bg-slate-50">
+          ＋ 食事手入力
+        </button>
+        <button type="button" onclick="openAddModal('exercise')" class="bg-white border border-slate-200 text-teal-700 text-[11px] font-bold py-2.5 rounded-xl shadow-sm active:bg-teal-50">
+          ＋ 運動/歩数
+        </button>
+      </div>
+
+      <div id="homeAiStatus" class="text-[11px] text-center font-bold text-indigo-700 empty:hidden"></div>
+
+      <!-- 本日の記録リスト -->
+      <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200 space-y-2">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-bold text-slate-700">今日の記録</h2>
+          <span id="todayCountBadge" class="text-[10px] font-bold text-slate-400"></span>
+        </div>
+        <div id="todayLogsContainer" class="divide-y divide-slate-100"></div>
+      </div>
+    </section>
+
+    <!-- ② カレンダービュー -->
+    <section id="view-calendar" class="hidden space-y-3">
+      <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200 space-y-3">
+        <div class="flex items-center justify-between">
+          <button type="button" onclick="changeCalMonth(-1)" class="text-slate-500 font-bold px-2 py-1 rounded-lg active:bg-slate-100">◀</button>
+          <h2 id="calMonthTitle" class="text-sm font-bold text-slate-800"></h2>
+          <button type="button" onclick="changeCalMonth(1)" class="text-slate-500 font-bold px-2 py-1 rounded-lg active:bg-slate-100">▶</button>
+        </div>
+        <div class="grid grid-cols-7 text-center text-[10px] font-bold text-slate-400">
+          <div class="text-rose-500">日</div><div>月</div><div>火</div><div>水</div><div>木</div><div>金</div><div class="text-sky-500">土</div>
+        </div>
+        <div id="calendarGrid" class="grid grid-cols-7 gap-1"></div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200 space-y-2">
+        <div class="flex items-center justify-between">
+          <h3 id="selectedDayTitle" class="text-xs font-bold text-slate-800"></h3>
+          <span id="selectedDaySummary" class="text-[10px] font-bold text-teal-700"></span>
+        </div>
+        <div id="selectedDayLogsContainer" class="divide-y divide-slate-100"></div>
+      </div>
+    </section>
+
+    <!-- ③ マイ定番ビュー -->
+    <section id="view-presets" class="hidden space-y-3">
+      <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200 space-y-2.5">
+        <h2 class="text-xs font-bold text-slate-800">＋ マイ定番（リピ買い）を登録</h2>
+        <div class="grid grid-cols-2 gap-2">
+          <input id="presetName" type="text" placeholder="商品名（例：カフェラテ）" class="col-span-2 border border-slate-300 rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+          <input id="presetPrice" type="number" placeholder="金額 (円)" class="border border-slate-300 rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+          <input id="presetKcal" type="number" placeholder="カロリー (kcal)" class="border border-slate-300 rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-teal-400" />
+          <input id="presetP" type="number" placeholder="たんぱく質 (g)" class="border border-slate-300 rounded-lg px-2 py-1.5 text-xs" />
+          <input id="presetF" type="number" placeholder="脂質 (g)" class="border border-slate-300 rounded-lg px-2 py-1.5 text-xs" />
+          <input id="presetC" type="number" placeholder="炭水化物 (g)" class="col-span-2 border border-slate-300 rounded-lg px-2 py-1.5 text-xs" />
+        </div>
+        <button type="button" onclick="addPreset()" class="w-full bg-indigo-600 text-white text-xs font-bold py-2.5 rounded-xl active:bg-indigo-700">
+          定番リストに保存
+        </button>
+      </div>
+
+      <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200 space-y-2">
+        <h2 class="text-xs font-bold text-slate-700">ワンタップで今日の記録に追加</h2>
+        <div id="presetsContainer" class="space-y-2"></div>
+      </div>
+    </section>
+
+    <!-- ④ 設定ビュー -->
+    <section id="view-settings" class="hidden space-y-3">
+      <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200 space-y-3">
+        <h2 class="text-xs font-bold text-slate-800">💸 お小遣い予算 & 🔥 1日の消費カロリー</h2>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="col-span-2">
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">月のお小遣い予算 (円)</label>
+            <input id="setMonthlyBudget" type="number" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">1日の消費カロリー目安</label>
+            <input id="setDailyBurn" type="number" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">体重 (kg / 歩数換算用)</label>
+            <input id="setWeight" type="number" step="0.1" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+          </div>
+        </div>
+        <div class="flex items-center justify-between pt-1">
+          <label class="text-[11px] font-bold text-slate-700">『1週間のこんだて』自動読込</label>
+          <input id="setKondateSync" type="checkbox" class="w-4 h-4 accent-teal-600" />
+        </div>
+        <button type="button" onclick="saveSettings()" class="w-full bg-teal-600 text-white text-xs font-bold py-2.5 rounded-xl active:bg-teal-700">
+          基本設定を保存
+        </button>
+      </div>
+
+      <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200 space-y-2.5">
+        <h2 class="text-xs font-bold text-slate-800">🤖 Gemini API 設定</h2>
+        <p class="text-[11px] text-slate-500 leading-snug">
+          レシートやお弁当写真からのAI解析に使います。キー未設定でもモック動作でお試しできます。
+        </p>
+        <input id="setApiKey" type="password" placeholder="AIza..." class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+        <select id="setModel" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+          <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite（高速・推奨）</option>
+          <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite</option>
+          <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+        </select>
+        <button type="button" onclick="saveSettings()" class="w-full bg-indigo-600 text-white text-xs font-bold py-2.5 rounded-xl active:bg-indigo-700">
+          API設定を保存
+        </button>
+      </div>
+
+      <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200 space-y-2">
+        <h2 class="text-xs font-bold text-slate-800">💾 バックアップ・復元</h2>
+        <div class="flex gap-2">
+          <button type="button" onclick="exportBackup()" class="flex-1 bg-slate-100 text-slate-700 font-bold py-2 rounded-xl text-xs">書き出し</button>
+          <label class="flex-1 text-center bg-slate-100 text-slate-700 font-bold py-2 rounded-xl text-xs cursor-pointer">
+            読み込み
+            <input type="file" accept=".json,application/json" class="hidden" onchange="importBackup(event)" />
+          </label>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 手入力モーダル -->
+  <div id="addModal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center">
+    <div class="bg-white w-full max-w-md rounded-t-2xl sm:rounded-2xl p-4 space-y-3 shadow-xl">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+        <h3 id="addModalTitle" class="text-sm font-bold text-slate-800">記録を追加</h3>
+        <button type="button" onclick="closeAddModal()" class="text-slate-400 text-xl font-bold px-2">×</button>
+      </div>
+      <div id="addModalBody" class="space-y-2.5"></div>
+      <button type="button" onclick="submitAddModal()" class="w-full bg-teal-600 text-white text-xs font-bold py-2.5 rounded-xl active:bg-teal-700">
+        追加する
+      </button>
+    </div>
+  </div>
+
+  <!-- 下部タブ -->
+  <nav class="bottom-nav fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur border-t border-slate-200 flex justify-around items-center">
+    <button id="tab-home" type="button" onclick="switchTab('home')" class="flex-1 py-2.5 flex flex-col items-center text-teal-600">
+      <span class="text-lg leading-none">🏠</span><span class="text-[10px] font-bold mt-1">ホーム</span>
+    </button>
+    <button id="tab-calendar" type="button" onclick="switchTab('calendar')" class="flex-1 py-2.5 flex flex-col items-center text-slate-400">
+      <span class="text-lg leading-none">📅</span><span class="text-[10px] font-bold mt-1">カレンダー</span>
+    </button>
+    <button id="tab-presets" type="button" onclick="switchTab('presets')" class="flex-1 py-2.5 flex flex-col items-center text-slate-400">
+      <span class="text-lg leading-none">⭐</span><span class="text-[10px] font-bold mt-1">マイ定番</span>
+    </button>
+    <button id="tab-settings" type="button" onclick="switchTab('settings')" class="flex-1 py-2.5 flex flex-col items-center text-slate-400">
+      <span class="text-lg leading-none">⚙️</span><span class="text-[10px] font-bold mt-1">設定</span>
+    </button>
+  </nav>
+
+  <script>
+    const STORAGE_KEY = "okozukai_calorie_app_v1";
+    const KONDATE_KEY = "kondate_app_data_v2";
+    const RING_CIRCUMFERENCE = 2 * Math.PI * 48; // 301.59
+    const WEEKDAYS_JP = ["日", "月", "火", "水", "木", "金", "土"];
+
+    let state = {
+      settings: {
+        monthlyBudget: 30000,
+        dailyBurn: 1950,
+        weight: 65,
+        kondateSync: true,
+        apiKey: "",
+        model: "gemini-3.5-flash-lite"
+      },
+      logs: [], // { id, date: "YYYY-MM-DD", type: "expense"|"meal"|"exercise", name, price, kcal, p, f, c, note }
+      presets: [
+        { id: "p1", name: "コンビニ コーヒー(M)", price: 180, kcal: 10, p: 0, f: 0, c: 2 },
+        { id: "p2", name: "プロテインバー", price: 190, kcal: 210, p: 15, f: 9, c: 16 },
+        { id: "p3", name: "サラダチキン", price: 240, kcal: 115, p: 24, f: 1, c: 1 }
+      ]
+    };
+
+    let currentAddType = "expense";
+    let calYear = new Date().getFullYear();
+    let calMonth = new Date().getMonth();
+    let selectedCalDate = getTodayStr();
+
+    function getTodayStr() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          state.settings = { ...state.settings, ...(parsed.settings || {}) };
+          state.logs = Array.isArray(parsed.logs) ? parsed.logs : [];
+          if (Array.isArray(parsed.presets)) state.presets = parsed.presets;
+        }
+      } catch (e) { console.error(e); }
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function switchTab(tab) {
+      ["home", "calendar", "presets", "settings"].forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle("hidden", t !== tab);
+        const btn = document.getElementById(`tab-${t}`);
+        btn.classList.toggle("text-teal-600", t === tab);
+        btn.classList.toggle("text-slate-400", t !== tab);
+      });
+      if (tab === "home") renderHome();
+      if (tab === "calendar") renderCalendar();
+      if (tab === "presets") renderPresets();
+      if (tab === "settings") loadSettingsForm();
+    }
+
+    function getDayStats(dateStr) {
+      const dayLogs = state.logs.filter(l => l.date === dateStr);
+      let eaten = 0, extraBurn = 0, spent = 0, p = 0, f = 0, c = 0;
+      dayLogs.forEach(l => {
+        if (l.type === "exercise") extraBurn += Number(l.kcal) || 0;
+        else {
+          eaten += Number(l.kcal) || 0;
+          spent += Number(l.price) || 0;
+          p += Number(l.p) || 0;
+          f += Number(l.f) || 0;
+          c += Number(l.c) || 0;
+        }
+      });
+      const burned = (Number(state.settings.dailyBurn) || 1950) + extraBurn;
+      const balance = eaten - burned; // マイナスなら赤字（順調）
+      return { dayLogs, eaten, burned, extraBurn, balance, spent, p, f, c };
+    }
+
+    function getMonthSpent(year, month) {
+      const prefix = `${year}-${String(month + 1).padStart(2, "0")}`;
+      return state.logs
+        .filter(l => l.date.startsWith(prefix) && l.type !== "exercise")
+        .reduce((sum, l) => sum + (Number(l.price) || 0), 0);
+    }
+
+    function renderHome() {
+      const today = getTodayStr();
+      const d = new Date();
+      document.getElementById("headerDateBadge").textContent = `${d.getMonth() + 1}/${d.getDate()}（${WEEKDAYS_JP[d.getDay()]}）`;
+
+      const stats = getDayStats(today);
+      const budget = Number(state.settings.monthlyBudget) || 30000;
+      const spentMonth = getMonthSpent(d.getFullYear(), d.getMonth());
+      const remainMoney = budget - spentMonth;
+
+      // 左円グラフ（カロリー収支）
+      const kcalRing = document.getElementById("kcalRing");
+      const ratioKcal = Math.min(1, stats.eaten / Math.max(1, stats.burned));
+      kcalRing.style.strokeDashoffset = String(RING_CIRCUMFERENCE * (1 - ratioKcal));
+      const isDeficit = stats.balance <= 0;
+      kcalRing.style.stroke = isDeficit ? "#0d9488" : "#e11d48";
+      const balEl = document.getElementById("kcalBalanceValue");
+      balEl.textContent = (stats.balance > 0 ? `+${stats.balance}` : `${stats.balance}`);
+      balEl.className = `text-lg font-extrabold tabular-nums leading-tight ${isDeficit ? "text-teal-700" : "text-rose-600"}`;
+      const balLabel = document.getElementById("kcalBalanceLabel");
+      balLabel.textContent = isDeficit ? "赤字で順調" : "食べ過ぎ注意";
+      balLabel.className = `text-[9px] font-bold mt-0.5 ${isDeficit ? "text-teal-600" : "text-rose-500"}`;
+      document.getElementById("todayBurnedText").textContent = `${stats.burned.toLocaleString()} kcal`;
+      document.getElementById("todayEatenText").textContent = `${stats.eaten.toLocaleString()} kcal`;
+
+      // 右円グラフ（お小遣い残高）
+      const moneyRing = document.getElementById("moneyRing");
+      const ratioRemain = Math.max(0, Math.min(1, remainMoney / Math.max(1, budget)));
+      moneyRing.style.strokeDashoffset = String(RING_CIRCUMFERENCE * (1 - ratioRemain));
+      moneyRing.style.stroke = remainMoney >= 0 ? "#4f46e5" : "#e11d48";
+      const moneyEl = document.getElementById("moneyRemainValue");
+      moneyEl.textContent = `¥${remainMoney.toLocaleString()}`;
+      moneyEl.className = `text-base font-extrabold tabular-nums leading-tight ${remainMoney >= 0 ? "text-indigo-700" : "text-rose-600"}`;
+      document.getElementById("moneyRemainPct").textContent = `残り${Math.round(ratioRemain * 100)}%`;
+      document.getElementById("monthBudgetText").textContent = `¥${budget.toLocaleString()}`;
+      document.getElementById("monthSpentText").textContent = `¥${spentMonth.toLocaleString()}`;
+
+      // 栄養素＆1行アドバイス
+      document.getElementById("todayMacrosText").textContent = `たんぱく質${Math.round(stats.p)}g 脂質${Math.round(stats.f)}g 炭水化物${Math.round(stats.c)}g`;
+      const adviceEl = document.getElementById("aiAdviceText");
+      if (stats.balance > 0) {
+        adviceEl.textContent = `今日は＋${stats.balance}kcalの黒字です。あと${Math.ceil(stats.balance / 4)}分くらい歩けばトントンに近づけます！`;
+      } else if (remainMoney < budget * 0.2) {
+        adviceEl.textContent = `今月のお小遣いは残り¥${remainMoney.toLocaleString()}。飲み物や間食を定番の安いものに寄せると安心です。`;
+      } else {
+        adviceEl.textContent = `今日のカロリー収支は${stats.balance}kcalで順調！お小遣いも¥${remainMoney.toLocaleString()}残っています。`;
+      }
+
+      // 『1週間のこんだて』自動チェック（裏ワザ）
+      checkKondateSyncBanner();
+
+      // 今日の記録一覧
+      const container = document.getElementById("todayLogsContainer");
+      document.getElementById("todayCountBadge").textContent = `${stats.dayLogs.length}件`;
+      renderLogList(container, stats.dayLogs);
+    }
+
+    function renderLogList(container, logs) {
+      if (!logs.length) {
+        container.innerHTML = `<div class="text-center text-[11px] text-slate-400 py-5">まだ記録がありません</div>`;
+        return;
+      }
+      container.innerHTML = logs.map(l => {
+        const icon = l.type === "exercise" ? "🏃" : (l.type === "meal" ? "🍱" : "💸");
+        const kcalStr = l.kcal ? (l.type === "exercise" ? `<span class="text-teal-600 font-bold">+${l.kcal}kcal消費</span>` : `<span class="text-rose-600 font-bold">${l.kcal}kcal</span>`) : "";
+        const priceStr = l.price ? `<span class="text-indigo-700 font-bold">¥${Number(l.price).toLocaleString()}</span>` : "";
+        return `
+          <div class="py-2 flex items-center justify-between gap-2">
+            <div class="min-w-0 flex items-center gap-2">
+              <span class="text-base shrink-0">${icon}</span>
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-slate-800 truncate">${escapeHtml(l.name)}</div>
+                <div class="text-[10px] text-slate-500 flex flex-wrap gap-2">
+                  ${priceStr}${kcalStr}
+                </div>
+              </div>
+            </div>
+            <button type="button" onclick="deleteLog('${l.id}')" class="text-[10px] text-slate-400 font-bold px-2 py-1 active:text-rose-500 shrink-0">削除</button>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function deleteLog(id) {
+      if (!confirm("この記録を削除しますか？")) return;
+      state.logs = state.logs.filter(l => l.id !== id);
+      saveState();
+      renderHome();
+      renderCalendar();
+    }
+
+    // ===== 『1週間のこんだて』からのLocalStorage自動読み込み =====
+    function getKondateTodayNutrition() {
+      if (!state.settings.kondateSync) return null;
+      try {
+        const raw = localStorage.getItem(KONDATE_KEY);
+        if (!raw) return null;
+        const data = JSON.parse(raw);
+        const dayJp = WEEKDAYS_JP[new Date().getDay()];
+        let kcal = 0, p = 0, f = 0, c = 0, count = 0;
+        ["breakfast", "lunch", "dinner"].forEach(m => {
+          const items = data.menu?.[`${dayJp}_${m}`] || [];
+          items.forEach(it => {
+            let nut = null;
+            if (it.type === "recipe") {
+              const r = (data.recipes || []).find(x => x.id === it.recipeId);
+              if (r?.nutrition) nut = r.nutrition;
+            } else if (it.type === "ai_draft" && it.nutrition) {
+              nut = it.nutrition;
+            }
+            if (nut) {
+              kcal += Number(nut.kcal) || 0;
+              p += Number(nut.p) || 0;
+              f += Number(nut.f) || 0;
+              c += Number(nut.c) || 0;
+              count += 1;
+            }
+          });
+        });
+        return count > 0 ? { dayJp, kcal: Math.round(kcal), p: Math.round(p), f: Math.round(f), c: Math.round(c), count } : null;
+      } catch (_) { return null; }
+    }
+
+    function checkKondateSyncBanner() {
+      const banner = document.getElementById("kondateSyncBanner");
+      const info = getKondateTodayNutrition();
+      if (!info) { banner.classList.add("hidden"); return; }
+      const already = state.logs.some(l => l.date === getTodayStr() && l.note === "kondate_sync");
+      if (already) { banner.classList.add("hidden"); return; }
+      document.getElementById("kondateSyncDetail").textContent = `${info.dayJp}曜の献立 ${info.count}品：約${info.kcal}kcal`;
+      banner.classList.remove("hidden");
+    }
+
+    function importFromKondateApp() {
+      const info = getKondateTodayNutrition();
+      if (!info) return;
+      state.logs.unshift({
+        id: "l_" + Date.now(),
+        date: getTodayStr(),
+        type: "meal",
+        name: `こんだて連携（${info.dayJp}曜 ${info.count}品）`,
+        price: 0,
+        kcal: info.kcal,
+        p: info.p,
+        f: info.f,
+        c: info.c,
+        note: "kondate_sync"
+      });
+      saveState();
+      renderHome();
+    }
+
+    // ===== 手入力モーダル =====
+    function openAddModal(type) {
+      currentAddType = type;
+      const title = document.getElementById("addModalTitle");
+      const body = document.getElementById("addModalBody");
+      if (type === "exercise") {
+        title.textContent = "🏃 運動・歩数を追加";
+        body.innerHTML = `
+          <input id="mName" type="text" placeholder="内容（例：ウォーキング 6000歩）" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+          <div class="grid grid-cols-2 gap-2">
+            <input id="mSteps" type="number" placeholder="歩数で自動計算" oninput="calcStepsKcal()" class="border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+            <input id="mKcal" type="number" placeholder="消費カロリー (kcal)" class="border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+          </div>
+          <p class="text-[10px] text-slate-400">※歩数を入れると体重（${state.settings.weight}kg）から消費kcalを概算します</p>
+        `;
+      } else {
+        title.textContent = type === "meal" ? "🍱 食事を手入力" : "💸 支出・間食を追加";
+        body.innerHTML = `
+          <input id="mName" type="text" placeholder="${type === "meal" ? "例：おにぎり2個" : "例：コンビニスイーツ"}" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+          <div class="grid grid-cols-2 gap-2">
+            <input id="mPrice" type="number" placeholder="金額 (円)" class="border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+            <input id="mKcal" type="number" placeholder="カロリー (kcal)" class="border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <input id="mP" type="number" placeholder="たんぱく質g" class="border border-slate-300 rounded-lg px-2 py-1.5 text-xs" />
+            <input id="mF" type="number" placeholder="脂質g" class="border border-slate-300 rounded-lg px-2 py-1.5 text-xs" />
+            <input id="mC" type="number" placeholder="炭水化物g" class="border border-slate-300 rounded-lg px-2 py-1.5 text-xs" />
+          </div>
+        `;
+      }
+      document.getElementById("addModal").classList.remove("hidden");
+    }
+
+    function calcStepsKcal() {
+      const steps = Number(document.getElementById("mSteps")?.value) || 0;
+      const w = Number(state.settings.weight) || 65;
+      if (steps > 0) {
+        document.getElementById("mKcal").value = Math.round(steps * 0.0005 * w);
+        const nameEl = document.getElementById("mName");
+        if (!nameEl.value) nameEl.value = `歩数 ${steps.toLocaleString()}歩`;
+      }
+    }
+
+    function closeAddModal() {
+      document.getElementById("addModal").classList.add("hidden");
+    }
+
+    function submitAddModal() {
+      const name = (document.getElementById("mName")?.value || "").trim();
+      if (!name) { alert("内容を入力してください"); return; }
+      state.logs.unshift({
+        id: "l_" + Date.now(),
+        date: getTodayStr(),
+        type: currentAddType,
+        name,
+        price: Number(document.getElementById("mPrice")?.value) || 0,
+        kcal: Number(document.getElementById("mKcal")?.value) || 0,
+        p: Number(document.getElementById("mP")?.value) || 0,
+        f: Number(document.getElementById("mF")?.value) || 0,
+        c: Number(document.getElementById("mC")?.value) || 0
+      });
+      saveState();
+      closeAddModal();
+      renderHome();
+    }
+
+    // ===== 写真・レシート AI解析（モック付き） =====
+    async function handleImageAnalyze(event, mode) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const statusEl = document.getElementById("homeAiStatus");
+      statusEl.textContent = mode === "receipt" ? "📸 レシートを解析中…" : "🍱 お弁当・食事を推定中…";
+
+      const apiKey = state.settings.apiKey?.trim();
+      if (!apiKey) {
+        setTimeout(() => {
+          const mock = mode === "receipt"
+            ? { type: "expense", name: "コンビニ買い物（モック）", price: 540, kcal: 380, p: 12, f: 14, c: 48 }
+            : { type: "meal", name: "お弁当（モック推定）", price: 0, kcal: 620, p: 28, f: 18, c: 82 };
+          state.logs.unshift({ id: "l_" + Date.now(), date: getTodayStr(), ...mock });
+          saveState();
+          renderHome();
+          statusEl.textContent = "※APIキー未設定のためモックで追加しました";
+          setTimeout(() => statusEl.textContent = "", 3500);
+        }, 700);
+        event.target.value = "";
+        return;
+      }
+
+      try {
+        const b64 = await new Promise((res, rej) => {
+          const r = new FileReader();
+          r.onload = () => res(r.result.split(",")[1]);
+          r.onerror = rej;
+          r.readAsDataURL(file);
+        });
+        const prompt = mode === "receipt"
+          ? 'このレシートや買い物画面から、合計金額(price)と、食品が含まれていれば概算カロリー(kcal)・たんぱく質(p)・脂質(f)・炭水化物(c)を推定してJSONのみで返してください。形式: {"name":"店名や概要","price":540,"kcal":320,"p":10,"f":12,"c":40}'
+          : 'このお弁当や食事の写真から、料理名(name)と1人分の概算カロリー(kcal)・たんぱく質(p)・脂質(f)・炭水化物(c)を推定してJSONのみで返してください。形式: {"name":"鶏の照り焼き弁当","price":0,"kcal":620,"p":28,"f":18,"c":82}';
+        const model = state.settings.model || "gemini-3.5-flash-lite";
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: file.type || "image/jpeg", data: b64 } }] }]
+          })
+        });
+        const data = await res.json();
+        const m = (data?.candidates?.[0]?.content?.parts?.[0]?.text || "").match(/\{[\s\S]*\}/);
+        if (!m) throw new Error("PARSE");
+        const p = JSON.parse(m[0]);
+        state.logs.unshift({
+          id: "l_" + Date.now(),
+          date: getTodayStr(),
+          type: mode === "receipt" ? "expense" : "meal",
+          name: p.name || (mode === "receipt" ? "レシート" : "食事"),
+          price: Number(p.price) || 0,
+          kcal: Number(p.kcal) || 0,
+          p: Number(p.p) || 0,
+          f: Number(p.f) || 0,
+          c: Number(p.c) || 0
+        });
+        saveState();
+        renderHome();
+        statusEl.textContent = "✅ 追加しました！";
+        setTimeout(() => statusEl.textContent = "", 2500);
+      } catch (e) {
+        statusEl.textContent = "解析に失敗しました。APIキーや通信をご確認ください。";
+      } finally {
+        event.target.value = "";
+      }
+    }
+
+    // ===== カレンダー =====
+    function changeCalMonth(delta) {
+      calMonth += delta;
+      if (calMonth < 0) { calMonth = 11; calYear -= 1; }
+      if (calMonth > 11) { calMonth = 0; calYear += 1; }
+      renderCalendar();
+    }
+
+    function renderCalendar() {
+      document.getElementById("calMonthTitle").textContent = `${calYear}年 ${calMonth + 1}月`;
+      const grid = document.getElementById("calendarGrid");
+      const firstDay = new Date(calYear, calMonth, 1).getDay();
+      const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+      let html = "";
+      for (let i = 0; i < firstDay; i++) html += `<div></div>`;
+      for (let day = 1; day <= daysInMonth; day++) {
+        const ds = `${calYear}-${String(calMonth + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+        const st = getDayStats(ds);
+        const hasLog = st.dayLogs.length > 0;
+        const isSelected = ds === selectedCalDate;
+        const cls = isSelected ? "bg-teal-50 border-teal-500 ring-1 ring-teal-500" : "bg-slate-50 border-slate-100";
+        html += `
+          <button type="button" onclick="selectCalDay('${ds}')" class="border rounded-xl p-1 min-h-[52px] flex flex-col items-center justify-start ${cls}">
+            <span class="text-[10px] font-bold text-slate-700">${day}</span>
+            ${hasLog && st.spent > 0 ? `<span class="text-[8px] font-bold text-indigo-600 leading-tight">¥${st.spent}</span>` : ""}
+            ${hasLog ? `<span class="text-[8px] font-bold ${st.balance <= 0 ? "text-teal-600" : "text-rose-500"} leading-tight">${st.balance > 0 ? "+" : ""}${st.balance}</span>` : ""}
+          </button>
+        `;
+      }
+      grid.innerHTML = html;
+      renderSelectedCalDay();
+    }
+
+    function selectCalDay(ds) {
+      selectedCalDate = ds;
+      renderCalendar();
+    }
+
+    function renderSelectedCalDay() {
+      const st = getDayStats(selectedCalDate);
+      document.getElementById("selectedDayTitle").textContent = `${selectedCalDate} の記録`;
+      document.getElementById("selectedDaySummary").textContent = `支出 ¥${st.spent.toLocaleString()} / 収支 ${st.balance > 0 ? "+" : ""}${st.balance}kcal`;
+      renderLogList(document.getElementById("selectedDayLogsContainer"), st.dayLogs);
+    }
+
+    // ===== マイ定番 =====
+    function renderPresets() {
+      const container = document.getElementById("presetsContainer");
+      if (!state.presets.length) {
+        container.innerHTML = `<div class="text-center text-xs text-slate-400 py-5">定番リストは空です</div>`;
+        return;
+      }
+      container.innerHTML = state.presets.map(p => `
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="text-xs font-bold text-slate-800 truncate">${escapeHtml(p.name)}</div>
+            <div class="text-[10px] text-slate-500">¥${p.price} ・ ${p.kcal}kcal (たんぱく質${p.p}g 脂質${p.f}g 炭水化物${p.c}g)</div>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" onclick="usePreset('${p.id}')" class="bg-teal-600 text-white text-[10px] font-bold px-2.5 py-1.5 rounded-lg active:bg-teal-700">＋追加</button>
+            <button type="button" onclick="deletePreset('${p.id}')" class="text-[10px] text-rose-400 font-bold px-1.5">削除</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function addPreset() {
+      const name = document.getElementById("presetName").value.trim();
+      if (!name) { alert("商品名を入力してください"); return; }
+      state.presets.unshift({
+        id: "p_" + Date.now(),
+        name,
+        price: Number(document.getElementById("presetPrice").value) || 0,
+        kcal: Number(document.getElementById("presetKcal").value) || 0,
+        p: Number(document.getElementById("presetP").value) || 0,
+        f: Number(document.getElementById("presetF").value) || 0,
+        c: Number(document.getElementById("presetC").value) || 0
+      });
+      ["presetName","presetPrice","presetKcal","presetP","presetF","presetC"].forEach(id => document.getElementById(id).value = "");
+      saveState();
+      renderPresets();
+    }
+
+    function usePreset(id) {
+      const p = state.presets.find(x => x.id === id);
+      if (!p) return;
+      state.logs.unshift({ id: "l_" + Date.now(), date: getTodayStr(), type: "expense", name: p.name, price: p.price, kcal: p.kcal, p: p.p, f: p.f, c: p.c });
+      saveState();
+      alert(`「${p.name}」を今日の記録に追加しました！`);
+    }
+
+    function deletePreset(id) {
+      state.presets = state.presets.filter(x => x.id !== id);
+      saveState();
+      renderPresets();
+    }
+
+    // ===== 設定・バックアップ =====
+    function loadSettingsForm() {
+      document.getElementById("setMonthlyBudget").value = state.settings.monthlyBudget;
+      document.getElementById("setDailyBurn").value = state.settings.dailyBurn;
+      document.getElementById("setWeight").value = state.settings.weight;
+      document.getElementById("setKondateSync").checked = !!state.settings.kondateSync;
+      document.getElementById("setApiKey").value = state.settings.apiKey || "";
+      document.getElementById("setModel").value = state.settings.model || "gemini-3.5-flash-lite";
+    }
+
+    function saveSettings() {
+      state.settings = {
+        monthlyBudget: Number(document.getElementById("setMonthlyBudget").value) || 30000,
+        dailyBurn: Number(document.getElementById("setDailyBurn").value) || 1950,
+        weight: Number(document.getElementById("setWeight").value) || 65,
+        kondateSync: document.getElementById("setKondateSync").checked,
+        apiKey: document.getElementById("setApiKey").value.trim(),
+        model: document.getElementById("setModel").value
+      };
+      saveState();
+      renderHome();
+      alert("設定を保存しました！");
+    }
+
+    function exportBackup() {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([JSON.stringify({ logs: state.logs, presets: state.presets }, null, 2)], { type: "application/json" }));
+      a.download = `okozukai-backup-${getTodayStr()}.json`;
+      a.click();
+    }
+
+    function importBackup(e) {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = () => {
+        try {
+          const p = JSON.parse(r.result);
+          if (Array.isArray(p.logs)) state.logs = p.logs;
+          if (Array.isArray(p.presets)) state.presets = p.presets;
+          saveState();
+          renderHome();
+          renderCalendar();
+          renderPresets();
+          alert("復元しました！");
+        } catch (_) { alert("読み込みに失敗しました"); }
+        finally { e.target.value = ""; }
+      };
+      r.readAsText(f);
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      loadState();
+      loadSettingsForm();
+      switchTab("home");
+    });
+  </script>
+</body>
+</html>
