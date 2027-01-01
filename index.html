@@ -488,7 +488,7 @@
     </div>
   </div>
 
-  <!-- 1日の作り方一覧モーダル -->
+  <!-- 1日の作り方一覧モーダル（料理ごとの個別倍率ボタン付き） -->
   <div id="dayRecipesModal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center">
     <div class="bg-white w-full max-w-md rounded-t-2xl sm:rounded-2xl max-h-[90vh] flex flex-col overflow-hidden shadow-xl">
       <div class="px-4 py-3 border-b border-orange-100 bg-orange-50 flex items-center justify-between shrink-0">
@@ -497,15 +497,6 @@
           <div id="wakeLockBadge" class="text-[10px] text-emerald-700 font-bold hidden">☀️ 画面消灯を防止中</div>
         </div>
         <button type="button" onclick="closeDayRecipesModal()" class="text-orange-700 text-xl font-bold px-2">×</button>
-      </div>
-      <div class="px-4 py-2 border-b border-gray-100 bg-white flex items-center justify-between gap-2 shrink-0">
-        <span class="text-[11px] font-bold text-gray-600 shrink-0">分量・カロリー倍率：</span>
-        <div class="flex gap-1.5 flex-1 justify-end" id="scaleBtnGroup">
-          <button type="button" onclick="setRecipeScale(0.5)" data-scale="0.5" class="scale-btn text-xs font-bold px-2.5 py-1 rounded-lg border border-gray-200 bg-white text-gray-600">0.5倍</button>
-          <button type="button" onclick="setRecipeScale(1)" data-scale="1" class="scale-btn text-xs font-bold px-2.5 py-1 rounded-lg border border-orange-500 bg-orange-500 text-white">1倍</button>
-          <button type="button" onclick="setRecipeScale(1.5)" data-scale="1.5" class="scale-btn text-xs font-bold px-2.5 py-1 rounded-lg border border-gray-200 bg-white text-gray-600">1.5倍</button>
-          <button type="button" onclick="setRecipeScale(2)" data-scale="2" class="scale-btn text-xs font-bold px-2.5 py-1 rounded-lg border border-gray-200 bg-white text-gray-600">2倍</button>
-        </div>
       </div>
       <div id="dayRecipesContent" class="p-4 overflow-y-auto overflow-x-hidden space-y-4 flex-1"></div>
       <div class="px-4 py-2.5 border-t border-orange-100 bg-orange-50/90 shrink-0 space-y-2">
@@ -581,8 +572,7 @@
       shopping: { checks: {}, extras: [], aiList: null, aiDirty: false },
       chat: [],
       templates: [],
-      prepTasks: [],
-      dayScales: {}
+      prepTasks: []
     };
 
     let activeSlot = null;
@@ -593,7 +583,6 @@
     let chatTargetRecipeId = null;
 
     let currentDayModalDay = null;
-    let currentRecipeScale = 1;
     let wakeLockObj = null;
     let timerSeconds = 0;
     let timerInterval = null;
@@ -622,8 +611,7 @@
             },
             chat: Array.isArray(parsed.chat) ? parsed.chat : [],
             templates: Array.isArray(parsed.templates) ? parsed.templates : [],
-            prepTasks: Array.isArray(parsed.prepTasks) ? parsed.prepTasks : [],
-            dayScales: parsed.dayScales || {}
+            prepTasks: Array.isArray(parsed.prepTasks) ? parsed.prepTasks : []
           };
         }
       } catch (e) { console.error("loadState error", e); }
@@ -702,18 +690,13 @@
       });
     }
 
-    function setRecipeScale(factor) {
-      currentRecipeScale = factor;
-      if (currentDayModalDay) {
-        state.dayScales[currentDayModalDay] = factor;
-        saveState();
-      }
-      document.querySelectorAll(".scale-btn").forEach(btn => {
-        const s = parseFloat(btn.getAttribute("data-scale"));
-        btn.className = s === factor
-          ? "scale-btn text-xs font-bold px-2.5 py-1 rounded-lg border border-orange-500 bg-orange-500 text-white"
-          : "scale-btn text-xs font-bold px-2.5 py-1 rounded-lg border border-gray-200 bg-white text-gray-600";
-      });
+    // 料理1つごとの個別倍率を保存・反映
+    function setItemScale(day, mealKey, idx, factor) {
+      const key = `${day}_${mealKey}`;
+      const it = state.menu[key]?.[idx];
+      if (!it) return;
+      it.scale = factor;
+      saveState();
       if (currentDayModalDay) renderDayRecipesContent(currentDayModalDay);
       renderMenuView();
     }
@@ -873,7 +856,7 @@
         const key = `${day}_${meal}`;
         if (!state.menu[key]) state.menu[key] = [];
         const entry = (s.source === "existing" && s.recipeId && state.recipes.some(r => r.id === s.recipeId))
-          ? { type: "recipe", recipeId: s.recipeId }
+          ? { type: "recipe", recipeId: s.recipeId, scale: 1 }
           : {
               type: "ai_draft",
               draftId: "d_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
@@ -881,7 +864,8 @@
               ingredients: s.ingredients || "",
               steps: s.steps || "",
               tags: Array.isArray(s.tags) ? s.tags.slice(0, 3) : ["AI提案"],
-              nutrition: s._nutrition || null
+              nutrition: s._nutrition || null,
+              scale: 1
             };
         if (s.action === "replace") state.menu[key] = [entry];
         else state.menu[key].push(entry);
@@ -997,7 +981,7 @@ ${recipeListStr || "なし"}`);
       if (!it || it.type !== "ai_draft") return;
       const newId = "r_" + Date.now();
       state.recipes.unshift({ id: newId, name: it.name, tags: Array.isArray(it.tags) ? it.tags.slice(0, 3) : [], ingredients: it.ingredients || "", steps: it.steps || "", nutrition: it.nutrition || null });
-      state.menu[key][idx] = { type: "recipe", recipeId: newId };
+      state.menu[key][idx] = { type: "recipe", recipeId: newId, scale: Number(it.scale) || 1 };
       saveState(); renderMenuView(); renderRecipesView();
       if (currentDayModalDay) renderDayRecipesContent(currentDayModalDay);
       alert(`「${it.name}」を正式にレシピ帳へ登録しました！`);
@@ -1144,31 +1128,43 @@ ${recipeListStr || "なし"}`);
       }
     }
 
-    // ===== 献立ビュー（曜日ごとの倍率連動＆未計算一括ボタン） =====
+    // ===== 献立ビュー（1料理ごとの個別倍率を掛けて合算） =====
     function renderMenuView() {
       const container = document.getElementById("menuDaysContainer"); if (!container) return;
       container.innerHTML = "";
       DAYS.forEach(day => {
-        const dayScale = Number(state.dayScales?.[day]) || 1;
         let dayKcal = 0, dayP = 0, dayF = 0, dayC = 0, hasNut = false, uncalculatedCount = 0;
+        let hasCustomScale = false;
         MEALS.forEach(meal => {
           (state.menu[`${day}_${meal.key}`] || []).forEach(it => {
+            const s = Number(it.scale) || 1;
+            if (s !== 1) hasCustomScale = true;
             if (it.type === "recipe") {
               const r = state.recipes.find(x => x.id === it.recipeId);
-              if (r?.nutrition) { dayKcal += Number(r.nutrition.kcal) || 0; dayP += Number(r.nutrition.p) || 0; dayF += Number(r.nutrition.f) || 0; dayC += Number(r.nutrition.c) || 0; hasNut = true; }
-              else if (r) uncalculatedCount += 1;
+              if (r?.nutrition) {
+                dayKcal += (Number(r.nutrition.kcal) || 0) * s;
+                dayP += (Number(r.nutrition.p) || 0) * s;
+                dayF += (Number(r.nutrition.f) || 0) * s;
+                dayC += (Number(r.nutrition.c) || 0) * s;
+                hasNut = true;
+              } else if (r) uncalculatedCount += 1;
             } else if (it.type === "ai_draft") {
-              if (it.nutrition) { dayKcal += Number(it.nutrition.kcal) || 0; dayP += Number(it.nutrition.p) || 0; dayF += Number(it.nutrition.f) || 0; dayC += Number(it.nutrition.c) || 0; hasNut = true; }
-              else uncalculatedCount += 1;
+              if (it.nutrition) {
+                dayKcal += (Number(it.nutrition.kcal) || 0) * s;
+                dayP += (Number(it.nutrition.p) || 0) * s;
+                dayF += (Number(it.nutrition.f) || 0) * s;
+                dayC += (Number(it.nutrition.c) || 0) * s;
+                hasNut = true;
+              } else uncalculatedCount += 1;
             }
           });
         });
 
-        const scaledKcal = Math.round(dayKcal * dayScale);
-        const scaledP = Math.round(dayP * dayScale);
-        const scaledF = Math.round(dayF * dayScale);
-        const scaledC = Math.round(dayC * dayScale);
-        const scaleTag = dayScale !== 1 ? `・${dayScale}倍` : "";
+        const scaledKcal = Math.round(dayKcal);
+        const scaledP = Math.round(dayP);
+        const scaledF = Math.round(dayF);
+        const scaledC = Math.round(dayC);
+        const scaleTag = hasCustomScale ? "・個別倍率あり" : "";
 
         const calcBtn = uncalculatedCount > 0
           ? `<button type="button" onclick="calcDayMissingNutrition('${day}', this)" class="text-[10px] font-bold text-orange-700 bg-white border border-orange-300 px-1.5 py-0.5 rounded-full active:bg-orange-100 shrink-0">🔥 未計算${uncalculatedCount}件を計算</button>`
@@ -1191,8 +1187,10 @@ ${recipeListStr || "なし"}`);
           row.onclick = () => openSlotModal(day, meal.key, meal.label);
           const badge = `<span class="text-[11px] font-bold px-2 py-0.5 rounded-md shrink-0 mt-0.5 ${meal.color}">${meal.label}</span>`;
           let content = items.length === 0 ? `<span class="text-xs text-gray-300 mt-0.5">タップして追加</span>` : `<div class="flex flex-wrap gap-1.5 min-w-0">` + items.map(it => {
-            if (it.type === "recipe") return `<span class="text-xs bg-orange-50 text-orange-800 border border-orange-200 px-2 py-0.5 rounded-md break-words">📖 ${escapeHtml(state.recipes.find(x => x.id === it.recipeId)?.name || "削除済み")}</span>`;
-            if (it.type === "ai_draft") return `<span class="text-xs bg-indigo-50 text-indigo-800 border border-indigo-200 px-2 py-0.5 rounded-md break-words">✨ ${escapeHtml(it.name)}</span>`;
+            const s = Number(it.scale) || 1;
+            const sTag = s !== 1 ? `(${s}倍)` : "";
+            if (it.type === "recipe") return `<span class="text-xs bg-orange-50 text-orange-800 border border-orange-200 px-2 py-0.5 rounded-md break-words">📖 ${escapeHtml(state.recipes.find(x => x.id === it.recipeId)?.name || "削除済み")}${sTag}</span>`;
+            if (it.type === "ai_draft") return `<span class="text-xs bg-indigo-50 text-indigo-800 border border-indigo-200 px-2 py-0.5 rounded-md break-words">✨ ${escapeHtml(it.name)}${sTag}</span>`;
             return `<span class="text-xs bg-gray-100 text-gray-700 px-2 py-0.5 rounded-md break-words">${escapeHtml(it.text)}</span>`;
           }).join("") + `</div>`;
           row.innerHTML = badge + content; list.appendChild(row);
@@ -1201,15 +1199,14 @@ ${recipeListStr || "なし"}`);
       });
     }
 
-    function clearAllMenu() { if (!confirm("今週の献立をすべてリセットしますか？")) return; state.menu = {}; state.dayScales = {}; if (state.shopping.aiList) state.shopping.aiDirty = true; saveState(); renderMenuView(); }
+    function clearAllMenu() { if (!confirm("今週の献立をすべてリセットしますか？")) return; state.menu = {}; if (state.shopping.aiList) state.shopping.aiDirty = true; saveState(); renderMenuView(); }
 
-    // ===== 1日の作り方一覧モーダル =====
+    // ===== 1日の作り方一覧モーダル（各料理ごとの個別倍率ボタン） =====
     function openDayRecipesModal(day) {
       currentDayModalDay = day;
-      const savedScale = Number(state.dayScales?.[day]) || 1;
-      currentRecipeScale = savedScale;
       document.getElementById("dayRecipesModalTitle").textContent = `${day}曜日の作り方一覧`;
-      setRecipeScale(savedScale); updateTimerUI();
+      renderDayRecipesContent(day);
+      updateTimerUI();
       document.getElementById("dayRecipesModal").classList.remove("hidden"); requestWakeLock();
     }
     function renderDayRecipesContent(day) {
@@ -1217,22 +1214,35 @@ ${recipeListStr || "なし"}`);
       MEALS.forEach(meal => {
         const items = state.menu[`${day}_${meal.key}`] || []; if (!items.length) return; hasAny = true;
         const section = document.createElement("div"); section.className = "space-y-2";
-        section.innerHTML = `<div class="flex items-center gap-2 border-b border-gray-100 pb-1"><span class="text-xs font-bold px-2 py-0.5 rounded-md ${meal.color}">${meal.label}</span>${currentRecipeScale !== 1 ? `<span class="text-[10px] font-bold text-orange-600">※材料・カロリー ${currentRecipeScale}倍で表示中</span>` : ""}</div>`;
+        section.innerHTML = `<div class="flex items-center gap-2 border-b border-gray-100 pb-1"><span class="text-xs font-bold px-2 py-0.5 rounded-md ${meal.color}">${meal.label}</span></div>`;
         items.forEach((it, idx) => {
+          const itemScale = Number(it.scale) || 1;
+          const scaleButtonsHtml = `
+            <div class="flex items-center gap-1 pt-0.5">
+              <span class="text-[10px] text-gray-500 font-bold mr-0.5">倍率：</span>
+              ${[0.5, 1, 1.5, 2].map(s => `
+                <button type="button" onclick="setItemScale('${day}','${meal.key}',${idx},${s})"
+                  class="text-[10px] font-bold px-2 py-0.5 rounded border ${itemScale === s ? "bg-orange-500 text-white border-orange-500" : "bg-white text-gray-600 border-gray-200"}">
+                  ${s}倍
+                </button>
+              `).join("")}
+            </div>
+          `;
+
           const itemCard = document.createElement("div");
           if (it.type === "recipe") {
             const r = state.recipes.find(x => x.id === it.recipeId);
             if (r) {
               itemCard.className = "bg-orange-50/60 border border-orange-100 rounded-xl p-3 space-y-2 overflow-hidden";
-              const scaledIng = r.ingredients ? scaleIngredientsText(r.ingredients, currentRecipeScale) : "";
-              const nutHtml = r.nutrition ? `<div class="text-[10px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-full inline-block">🔥 ${escapeHtml(formatScaledNutrition(r.nutrition, currentRecipeScale))}</div>` : "";
-              itemCard.innerHTML = `<h4 class="font-bold text-gray-800 text-sm break-words">📖 ${escapeHtml(r.name)}</h4>${nutHtml}${scaledIng ? `<div class="text-xs text-gray-700 whitespace-pre-wrap break-words"><span class="font-bold text-orange-700">材料：</span>\n${escapeHtml(scaledIng)}</div>` : ""}${r.steps ? `<div class="text-xs text-gray-700 whitespace-pre-wrap break-all"><span class="font-bold text-orange-700">手順・メモ：</span>\n${escapeHtml(r.steps)}</div>` : ""}`;
+              const scaledIng = r.ingredients ? scaleIngredientsText(r.ingredients, itemScale) : "";
+              const nutHtml = r.nutrition ? `<div class="text-[10px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-full inline-block">🔥 ${escapeHtml(formatScaledNutrition(r.nutrition, itemScale))}</div>` : "";
+              itemCard.innerHTML = `<h4 class="font-bold text-gray-800 text-sm break-words">📖 ${escapeHtml(r.name)}</h4>${scaleButtonsHtml}${nutHtml}${scaledIng ? `<div class="text-xs text-gray-700 whitespace-pre-wrap break-words"><span class="font-bold text-orange-700">材料：</span>\n${escapeHtml(scaledIng)}</div>` : ""}${r.steps ? `<div class="text-xs text-gray-700 whitespace-pre-wrap break-all"><span class="font-bold text-orange-700">手順・メモ：</span>\n${escapeHtml(r.steps)}</div>` : ""}`;
             } else { itemCard.className = "bg-gray-50 border border-gray-200 rounded-xl p-3 text-xs text-gray-400"; itemCard.textContent = "削除されたレシピ"; }
           } else if (it.type === "ai_draft") {
             itemCard.className = "bg-indigo-50/60 border border-indigo-200 rounded-xl p-3 space-y-2 overflow-hidden";
-            const scaledIng = it.ingredients ? scaleIngredientsText(it.ingredients, currentRecipeScale) : "";
-            const nutHtml = it.nutrition ? `<div class="text-[10px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-full inline-block">🔥 ${escapeHtml(formatScaledNutrition(it.nutrition, currentRecipeScale))}</div>` : "";
-            itemCard.innerHTML = `<div class="flex items-start justify-between gap-2"><h4 class="font-bold text-indigo-900 text-sm break-words">✨ ${escapeHtml(it.name)}</h4><button type="button" onclick="promoteDraftToRecipe('${day}','${meal.key}',${idx})" class="text-[10px] font-bold bg-indigo-600 text-white px-2.5 py-1 rounded-full shrink-0 active:bg-indigo-700">⭐ レシピ帳に登録</button></div>${nutHtml}${scaledIng ? `<div class="text-xs text-gray-700 whitespace-pre-wrap break-words"><span class="font-bold text-indigo-700">材料：</span>\n${escapeHtml(scaledIng)}</div>` : ""}${it.steps ? `<div class="text-xs text-gray-700 whitespace-pre-wrap break-all"><span class="font-bold text-indigo-700">手順・メモ：</span>\n${escapeHtml(it.steps)}</div>` : ""}`;
+            const scaledIng = it.ingredients ? scaleIngredientsText(it.ingredients, itemScale) : "";
+            const nutHtml = it.nutrition ? `<div class="text-[10px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-full inline-block">🔥 ${escapeHtml(formatScaledNutrition(it.nutrition, itemScale))}</div>` : "";
+            itemCard.innerHTML = `<div class="flex items-start justify-between gap-2"><h4 class="font-bold text-indigo-900 text-sm break-words">✨ ${escapeHtml(it.name)}</h4><button type="button" onclick="promoteDraftToRecipe('${day}','${meal.key}',${idx})" class="text-[10px] font-bold bg-indigo-600 text-white px-2.5 py-1 rounded-full shrink-0 active:bg-indigo-700">⭐ レシピ帳に登録</button></div>${scaleButtonsHtml}${nutHtml}${scaledIng ? `<div class="text-xs text-gray-700 whitespace-pre-wrap break-words"><span class="font-bold text-indigo-700">材料：</span>\n${escapeHtml(scaledIng)}</div>` : ""}${it.steps ? `<div class="text-xs text-gray-700 whitespace-pre-wrap break-all"><span class="font-bold text-indigo-700">手順・メモ：</span>\n${escapeHtml(it.steps)}</div>` : ""}`;
           } else { itemCard.className = "bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs text-gray-700 font-medium break-words"; itemCard.textContent = `・${it.text}`; }
           section.appendChild(itemCard);
         });
@@ -1269,7 +1279,9 @@ ${recipeListStr || "なし"}`);
       const items = state.menu[`${activeSlot.day}_${activeSlot.mealKey}`] || [], listEl = document.getElementById("slotCurrentList");
       document.getElementById("toggleCopyPanelBtn")?.classList.toggle("hidden", !items.length);
       listEl.innerHTML = items.length ? items.map((it, idx) => {
-        const name = it.type === "recipe" ? `📖 ${state.recipes.find(x => x.id === it.recipeId)?.name || "削除済み"}` : (it.type === "ai_draft" ? `✨ ${it.name}` : it.text);
+        const s = Number(it.scale) || 1;
+        const sTag = s !== 1 ? `(${s}倍)` : "";
+        const name = it.type === "recipe" ? `📖 ${state.recipes.find(x => x.id === it.recipeId)?.name || "削除済み"}${sTag}` : (it.type === "ai_draft" ? `✨ ${it.name}${sTag}` : it.text);
         return `<div class="flex items-center justify-between bg-orange-50 px-3 py-2 rounded-lg text-sm"><span class="truncate pr-2">${escapeHtml(name)}</span><button type="button" class="text-red-500 text-xs font-bold shrink-0" onclick="removeSlotItem(${idx})">削除</button></div>`;
       }).join("") : `<p class="text-xs text-gray-400">まだメニューが登録されていません</p>`;
       renderSlotTagFilterBar(); renderSlotRecipeList();
@@ -1297,7 +1309,7 @@ ${recipeListStr || "なし"}`);
     }
     function addRecipeToSlot(id) {
       if (!activeSlot) return; const key = `${activeSlot.day}_${activeSlot.mealKey}`; if (!state.menu[key]) state.menu[key] = [];
-      state.menu[key].push({ type: "recipe", recipeId: id }); if (state.shopping.aiList) state.shopping.aiDirty = true;
+      state.menu[key].push({ type: "recipe", recipeId: id, scale: 1 }); if (state.shopping.aiList) state.shopping.aiDirty = true;
       saveState(); renderSlotModal(); renderMenuView();
     }
     function removeSlotItem(idx) {
@@ -1439,7 +1451,7 @@ ${recipeListStr || "なし"}`);
       saveState(); renderRecipesView(); renderMenuView();
     }
 
-    // ===== AI相談チャット（複数レシピ抽出・Markdown禁止・味付け目安） =====
+    // ===== AI相談チャット =====
     function consultRecipeWithAI(id) {
       const r = state.recipes.find(x => x.id === id); if (!r) return;
       chatTargetRecipeId = id; switchTab("chat");
@@ -1550,7 +1562,7 @@ ${rawText.slice(0, 14000)}`);
         const day = document.getElementById("chatPickerDay").value, meal = document.getElementById("chatPickerMeal").value, key = `${day}_${meal}`;
         if (!state.menu[key]) state.menu[key] = [];
         selected.forEach(it => {
-          state.menu[key].push({ type: "ai_draft", draftId: "d_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6), name: it.name, ingredients: it.ingredients, steps: it.steps, tags: it.tags, nutrition: it.nutrition });
+          state.menu[key].push({ type: "ai_draft", draftId: "d_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6), name: it.name, ingredients: it.ingredients, steps: it.steps, tags: it.tags, nutrition: it.nutrition, scale: 1 });
         });
         if (state.shopping.aiList) state.shopping.aiDirty = true;
         saveState(); renderMenuView(); closeChatRecipePicker();
@@ -1674,7 +1686,7 @@ ${buildAppContextForAI()}` }] },
     function saveSettings() { state.settings = { apiKey: document.getElementById("apiKeyInput").value.trim(), model: document.getElementById("modelSelect").value }; saveState(); alert("保存しました！"); }
     function exportBackup() {
       const a = document.createElement("a");
-      a.href = URL.createObjectURL(new Blob([JSON.stringify({ menu: state.menu, recipes: state.recipes, shopping: state.shopping, chat: state.chat, templates: state.templates, prepTasks: state.prepTasks, dayScales: state.dayScales }, null, 2)], { type: "application/json" }));
+      a.href = URL.createObjectURL(new Blob([JSON.stringify({ menu: state.menu, recipes: state.recipes, shopping: state.shopping, chat: state.chat, templates: state.templates, prepTasks: state.prepTasks }, null, 2)], { type: "application/json" }));
       a.download = `kondate-backup-${new Date().toISOString().slice(0,10)}.json`; a.click();
     }
     function importBackup(e) {
@@ -1684,7 +1696,6 @@ ${buildAppContextForAI()}` }] },
           const p = JSON.parse(r.result);
           if (p.menu) state.menu = p.menu; if (Array.isArray(p.recipes)) state.recipes = p.recipes; if (p.shopping) state.shopping = p.shopping;
           if (Array.isArray(p.chat)) state.chat = p.chat; if (Array.isArray(p.templates)) state.templates = p.templates; if (Array.isArray(p.prepTasks)) state.prepTasks = p.prepTasks;
-          if (p.dayScales) state.dayScales = p.dayScales;
           saveState(); renderMenuView(); renderShoppingView(); renderRecipesView(); renderChatView(); alert("復元しました！");
         } catch (err) { alert("読み込み失敗"); } finally { e.target.value = ""; }
       }; r.readAsText(f);
