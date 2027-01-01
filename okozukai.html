@@ -14,30 +14,39 @@
       --safe-top: env(safe-area-inset-top);
       --safe-bottom: env(safe-area-inset-bottom);
     }
-    html, body {
-      overflow-x: hidden;
-      max-width: 100%;
-    }
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", sans-serif;
       background-color: #f8fafc;
       color: #0f172a;
       padding-top: var(--safe-top);
-      padding-bottom: calc(80px + var(--safe-bottom));
+      padding-bottom: calc(88px + var(--safe-bottom));
       -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
     }
     .bottom-nav {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 40;
+      background-color: #ffffff;
+      border-top: 1px solid #e2e8f0;
       padding-bottom: var(--safe-bottom);
+      transform: translate3d(0, 0, 0);
+      -webkit-transform: translate3d(0, 0, 0);
     }
     .ring-transition {
       transition: stroke-dashoffset 0.55s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.3s ease;
+    }
+    .bar-transition {
+      transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.3s ease;
     }
   </style>
 </head>
 <body class="min-h-screen">
 
   <!-- ヘッダー -->
-  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 px-4 py-3 flex items-center justify-between shadow-sm">
+  <header class="sticky top-0 z-30 bg-white border-b border-slate-200 px-4 py-3 flex items-center justify-between shadow-sm">
     <h1 class="text-base font-bold text-slate-800 flex items-center gap-2">
       <span>⚖️</span><span>おこづかい＆カロリー収支</span>
     </h1>
@@ -95,12 +104,46 @@
         </div>
       </div>
 
-      <!-- 栄養素バー & 1行AIアドバイス -->
-      <div class="bg-white rounded-2xl p-3 shadow-sm border border-slate-200 space-y-2">
+      <!-- 栄養素バランスゲージ & 1行AIアドバイス -->
+      <div class="bg-white rounded-2xl p-3 shadow-sm border border-slate-200 space-y-2.5">
         <div class="flex items-center justify-between text-[11px] font-bold text-slate-700">
-          <span>本日の栄養素</span>
-          <span id="todayMacrosText" class="text-teal-700 tabular-nums">たんぱく質0g 脂質0g 炭水化物0g</span>
+          <span>本日の栄養素バランス</span>
+          <span class="text-[9px] text-slate-400 font-normal">消費カロリー目安から自動算出</span>
         </div>
+
+        <div class="space-y-1.5">
+          <!-- たんぱく質 -->
+          <div>
+            <div class="flex justify-between text-[10px] mb-0.5">
+              <span class="font-bold text-slate-700">たんぱく質</span>
+              <span id="macroTextP" class="font-bold tabular-nums text-slate-600">0 / 0g</span>
+            </div>
+            <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+              <div id="macroBarP" class="h-full bg-teal-500 rounded-full bar-transition" style="width: 0%"></div>
+            </div>
+          </div>
+          <!-- 脂質 -->
+          <div>
+            <div class="flex justify-between text-[10px] mb-0.5">
+              <span class="font-bold text-slate-700">脂質</span>
+              <span id="macroTextF" class="font-bold tabular-nums text-slate-600">0 / 0g</span>
+            </div>
+            <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+              <div id="macroBarF" class="h-full bg-amber-500 rounded-full bar-transition" style="width: 0%"></div>
+            </div>
+          </div>
+          <!-- 炭水化物 -->
+          <div>
+            <div class="flex justify-between text-[10px] mb-0.5">
+              <span class="font-bold text-slate-700">炭水化物</span>
+              <span id="macroTextC" class="font-bold tabular-nums text-slate-600">0 / 0g</span>
+            </div>
+            <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+              <div id="macroBarC" class="h-full bg-indigo-500 rounded-full bar-transition" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+
         <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 flex items-start gap-2">
           <span class="text-sm shrink-0">💡</span>
           <div id="aiAdviceText" class="text-[11px] text-slate-700 leading-snug flex-1"></div>
@@ -339,8 +382,8 @@
     </div>
   </div>
 
-  <!-- 下部タブ -->
-  <nav class="bottom-nav fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur border-t border-slate-200 flex justify-around items-center">
+  <!-- 下部タブ（iOS Safariスクロール崩れ防止済） -->
+  <nav class="bottom-nav flex justify-around items-center">
     <button id="tab-home" type="button" onclick="switchTab('home')" class="flex-1 py-2.5 flex flex-col items-center text-teal-600">
       <span class="text-lg leading-none">🏠</span><span class="text-[10px] font-bold mt-1">ホーム</span>
     </button>
@@ -370,7 +413,7 @@
         apiKey: "",
         model: "gemini-3.5-flash-lite"
       },
-      logs: [], // { id, date: "YYYY-MM-DD", type: "expense"|"meal"|"exercise", name, price, kcal, p, f, c, note }
+      logs: [],
       presets: [
         { id: "p1", name: "コンビニ コーヒー(M)", price: 180, kcal: 10, p: 0, f: 0, c: 2 },
         { id: "p2", name: "プロテインバー", price: 190, kcal: 210, p: 15, f: 9, c: 16 },
@@ -443,6 +486,30 @@
         .reduce((sum, l) => sum + (Number(l.price) || 0), 0);
     }
 
+    // 1日の適正PFC目安（体重・消費カロリー目安から自動算出）
+    function getMacroTargets() {
+      const w = Number(state.settings.weight) || 65;
+      const dailyKcal = Number(state.settings.dailyBurn) || 1950;
+      const targetP = Math.round(w * 1.5); // 体重×1.5g
+      const targetF = Math.round((dailyKcal * 0.25) / 9); // 総エネルギーの約25%
+      const targetC = Math.max(100, Math.round((dailyKcal - (targetP * 4) - (targetF * 9)) / 4));
+      return { targetP, targetF, targetC };
+    }
+
+    function renderMacroBar(prefix, val, target, defaultColorClass) {
+      const pct = Math.min(100, Math.round((val / Math.max(1, target)) * 100));
+      const isOver = val > target;
+      const textEl = document.getElementById(`macroText${prefix}`);
+      const barEl = document.getElementById(`macroBar${prefix}`);
+      if (!textEl || !barEl) return;
+      const diff = Math.round(val - target);
+      const statusTag = isOver ? `（+${diff}g超過）` : `（あと${Math.abs(diff)}g）`;
+      textEl.textContent = `${Math.round(val)} / ${target}g ${statusTag}`;
+      textEl.className = `font-bold tabular-nums ${isOver ? "text-rose-600" : "text-slate-600"}`;
+      barEl.style.width = `${pct}%`;
+      barEl.className = `h-full rounded-full bar-transition ${isOver ? "bg-rose-500" : defaultColorClass}`;
+    }
+
     function renderHome() {
       const today = getTodayStr();
       const d = new Date();
@@ -480,11 +547,18 @@
       document.getElementById("monthBudgetText").textContent = `¥${budget.toLocaleString()}`;
       document.getElementById("monthSpentText").textContent = `¥${spentMonth.toLocaleString()}`;
 
-      // 栄養素＆1行アドバイス
-      document.getElementById("todayMacrosText").textContent = `たんぱく質${Math.round(stats.p)}g 脂質${Math.round(stats.f)}g 炭水化物${Math.round(stats.c)}g`;
+      // 栄養素バランスゲージ
+      const targets = getMacroTargets();
+      renderMacroBar("P", stats.p, targets.targetP, "bg-teal-500");
+      renderMacroBar("F", stats.f, targets.targetF, "bg-amber-500");
+      renderMacroBar("C", stats.c, targets.targetC, "bg-indigo-500");
+
+      // 1行アドバイス
       const adviceEl = document.getElementById("aiAdviceText");
       if (stats.balance > 0) {
         adviceEl.textContent = `今日は＋${stats.balance}kcalの黒字です。あと${Math.ceil(stats.balance / 4)}分くらい歩けばトントンに近づけます！`;
+      } else if (stats.f > targets.targetF) {
+        adviceEl.textContent = `カロリーは順調ですが、脂質が目安より+${Math.round(stats.f - targets.targetF)}g多めです。次の食事はヘルシーに寄せると◎`;
       } else if (remainMoney < budget * 0.2) {
         adviceEl.textContent = `今月のお小遣いは残り¥${remainMoney.toLocaleString()}。飲み物や間食を定番の安いものに寄せると安心です。`;
       } else {
@@ -782,7 +856,7 @@
       renderHome();
     }
 
-    // ===== 手入力モーダル =====
+    // ===== 手入力モーダル（歩数自動計算を強化） =====
     function openAddModal(type) {
       currentAddType = type;
       const title = document.getElementById("addModalTitle");
@@ -790,12 +864,12 @@
       if (type === "exercise") {
         title.textContent = "🏃 運動・歩数を追加";
         body.innerHTML = `
-          <input id="mName" type="text" placeholder="内容（例：ウォーキング 6000歩）" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+          <input id="mName" type="text" placeholder="内容（例：1000歩、ウォーキング）" oninput="calcStepsFromName()" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
           <div class="grid grid-cols-2 gap-2">
             <input id="mSteps" type="number" placeholder="歩数で自動計算" oninput="calcStepsKcal()" class="border border-slate-300 rounded-lg px-3 py-2 text-sm" />
             <input id="mKcal" type="number" placeholder="消費カロリー (kcal)" class="border border-slate-300 rounded-lg px-3 py-2 text-sm" />
           </div>
-          <p class="text-[10px] text-slate-400">※歩数を入れると体重（${state.settings.weight}kg）から消費kcalを概算します</p>
+          <p class="text-[10px] text-slate-400">※「1000歩」と書くだけでも体重（${state.settings.weight}kg）から消費kcalを自動計算します</p>
         `;
       } else {
         title.textContent = type === "meal" ? "🍱 食事を手入力" : "💸 支出・間食を追加";
@@ -821,7 +895,20 @@
       if (steps > 0) {
         document.getElementById("mKcal").value = Math.round(steps * 0.0005 * w);
         const nameEl = document.getElementById("mName");
-        if (!nameEl.value) nameEl.value = `歩数 ${steps.toLocaleString()}歩`;
+        if (!nameEl.value.trim()) nameEl.value = `歩数 ${steps.toLocaleString()}歩`;
+      }
+    }
+
+    function calcStepsFromName() {
+      const nameVal = document.getElementById("mName")?.value || "";
+      const match = nameVal.replace(/,/g, "").match(/(\d+)\s*歩/);
+      if (match) {
+        const steps = Number(match[1]);
+        const w = Number(state.settings.weight) || 65;
+        if (steps > 0) {
+          document.getElementById("mSteps").value = steps;
+          document.getElementById("mKcal").value = Math.round(steps * 0.0005 * w);
+        }
       }
     }
 
@@ -830,7 +917,22 @@
     }
 
     function submitAddModal() {
-      const name = (document.getElementById("mName")?.value || "").trim();
+      let name = (document.getElementById("mName")?.value || "").trim();
+      let kcal = Number(document.getElementById("mKcal")?.value) || 0;
+      const stepsInput = Number(document.getElementById("mSteps")?.value) || 0;
+
+      if (currentAddType === "exercise") {
+        // 内容欄の「1000歩」などからも保険で計算
+        if (!kcal) {
+          const match = name.replace(/,/g, "").match(/(\d+)\s*歩/);
+          const steps = stepsInput || (match ? Number(match[1]) : 0);
+          if (steps > 0) {
+            kcal = Math.round(steps * 0.0005 * (Number(state.settings.weight) || 65));
+            if (!name) name = `歩数 ${steps.toLocaleString()}歩`;
+          }
+        }
+      }
+
       if (!name) { alert("内容を入力してください"); return; }
       state.logs.unshift({
         id: "l_" + Date.now(),
@@ -838,7 +940,7 @@
         type: currentAddType,
         name,
         price: Number(document.getElementById("mPrice")?.value) || 0,
-        kcal: Number(document.getElementById("mKcal")?.value) || 0,
+        kcal,
         p: Number(document.getElementById("mP")?.value) || 0,
         f: Number(document.getElementById("mF")?.value) || 0,
         c: Number(document.getElementById("mC")?.value) || 0
